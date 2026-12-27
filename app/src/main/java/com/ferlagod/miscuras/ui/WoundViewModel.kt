@@ -83,6 +83,53 @@ data class WizardState(
         WizardStep.INFECTION -> true
     }
 
+    /** Copia persistible en SavedStateHandle: la evaluación sobrevive al cierre del proceso en segundo plano. */
+    fun toBundle(): android.os.Bundle = android.os.Bundle().apply {
+        putString("step", currentWizardStep.name)
+        putString("etiology", selectedEtiology)
+        putString("lecho", selectedLecho)
+        putString("exudado", selectedExudado)
+        putString("exudateType", selectedExudateType)
+        putBoolean("infeccion", selectedInfeccion)
+        putString("length", woundLength)
+        putString("width", woundWidth)
+        putString("depth", woundDepth)
+        putBoolean("hasCavitation", hasCavitation)
+        putString("cavitationDetails", cavitationDetails)
+        putString("location", specialLocation)
+        putString("germ", infectionGerm)
+        putString("bordes", selectedBordes)
+        putString("perilesional", selectedPerilesional)
+        putFloat("pain", painLevel)
+        putString("photo", photoPath)
+    }
+
+    companion object {
+        /** Las alergias y antecedentes no se guardan: se releen siempre de la ficha del paciente. */
+        fun fromBundle(b: android.os.Bundle): WizardState {
+            val d = WizardState()
+            return WizardState(
+                currentWizardStep = WizardStep.entries.find { it.name == b.getString("step") } ?: d.currentWizardStep,
+                selectedEtiology = b.getString("etiology", d.selectedEtiology),
+                selectedLecho = b.getString("lecho", d.selectedLecho),
+                selectedExudado = b.getString("exudado", d.selectedExudado),
+                selectedExudateType = b.getString("exudateType", d.selectedExudateType),
+                selectedInfeccion = b.getBoolean("infeccion", d.selectedInfeccion),
+                woundLength = b.getString("length", d.woundLength),
+                woundWidth = b.getString("width", d.woundWidth),
+                woundDepth = b.getString("depth", d.woundDepth),
+                hasCavitation = b.getBoolean("hasCavitation", d.hasCavitation),
+                cavitationDetails = b.getString("cavitationDetails", d.cavitationDetails),
+                specialLocation = b.getString("location", d.specialLocation),
+                infectionGerm = b.getString("germ", d.infectionGerm),
+                selectedBordes = b.getString("bordes", d.selectedBordes),
+                selectedPerilesional = b.getString("perilesional", d.selectedPerilesional),
+                painLevel = b.getFloat("pain", d.painLevel),
+                photoPath = b.getString("photo")
+            )
+        }
+    }
+
     /** Evaluación lista para buscar recomendación. */
     val isComplete: Boolean
         get() = if (isPielIntacta) isStepComplete(WizardStep.ETIOLOGY)
@@ -137,9 +184,12 @@ class WoundViewModel(
     private val repository: ApositosRepository,
     private val evaluateWoundUseCase: EvaluateWoundUseCase,
     private val feedbackRepository: FeedbackRepository,
-    private val backupService: BackupService
+    private val backupService: BackupService,
+    private val savedState: androidx.lifecycle.SavedStateHandle
 ) : ViewModel() {
 
+    /** Herida que se está evaluando (null en evaluación rápida). */
+    private var activeWoundId: Long? = null
 
     private val _wizardState = MutableStateFlow(WizardState())
     val wizardState: StateFlow<WizardState> = _wizardState.asStateFlow()
@@ -160,6 +210,27 @@ class WoundViewModel(
     val backupState: StateFlow<BackupState> = _backupState.asStateFlow()
 
     init {
+        // Restaurar la evaluación en curso si Android cerró el proceso en segundo plano
+        savedState.get<android.os.Bundle>(KEY_WIZARD)?.let { saved ->
+            val restored = WizardState.fromBundle(saved)
+            _wizardState.value = restored
+            pendingPhotoPath = restored.photoPath
+            activeWoundId = savedState.get<Long>(KEY_WOUND_ID)
+            _evaluationState.value = EvaluationState(
+                bradenScore = savedState.get<Int>(KEY_BRADEN),
+                resvechScore = savedState.get<Int>(KEY_RESVECH)
+            )
+            viewModelScope.launch(Dispatchers.IO) { refreshPatientSafetyData() }
+        }
+        viewModelScope.launch {
+            _wizardState.collect { savedState[KEY_WIZARD] = it.toBundle() }
+        }
+        viewModelScope.launch {
+            _evaluationState.collect {
+                savedState[KEY_BRADEN] = it.bradenScore
+                savedState[KEY_RESVECH] = it.resvechScore
+            }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val savedLang = sharedPrefs.getString("language", "es") ?: "es"
             val savedTheme = sharedPrefs.getString("theme", "system") ?: "system"
@@ -179,7 +250,25 @@ class WoundViewModel(
         }
     }
 
+    /** Relee de la base de datos las alergias y antecedentes del paciente de la herida activa. */
+    private suspend fun refreshPatientSafetyData() {
+        val woundId = activeWoundId ?: return
+        val patient = patientDao.getWoundById(woundId)?.let { patientDao.getPatientById(it.patientId) }
+        if (activeWoundId != woundId) return // se abrió otra herida mientras se leía
+        _wizardState.update {
+            it.copy(
+                patientAllergies = patient?.allergies.orEmpty(),
+                patientHistory = listOfNotNull(patient?.medicalHistory, patient?.medication).joinToString(" ")
+            )
+        }
+    }
+
     companion object {
+        private const val KEY_WIZARD = "wizard"
+        private const val KEY_WOUND_ID = "wound_id"
+        private const val KEY_BRADEN = "braden"
+        private const val KEY_RESVECH = "resvech"
+
         val opcionesEtiologia = listOf("Indeterminada", "Pie Diabético", "Quemadura", "Quirúrgica", "Traumática", "UPP", "Úlcera Arterial", "Úlcera Venosa")
         val opcionesLecho = listOf("Necrosis", "Esfacelo", "Granulación", "Epitelización", "Piel Intacta (Prevención)")
         val opcionesExudado = listOf("Nulo", "Bajo", "Moderado", "Alto")
@@ -446,6 +535,8 @@ class WoundViewModel(
         aiJob?.cancel()
 
         viewModelScope.launch(Dispatchers.IO) {
+            // Seguridad: nunca recomendar con alergias sin cargar o desactualizadas
+            refreshPatientSafetyData()
             val wizardSnapshot = _wizardState.value
             val result = evaluateWoundUseCase.getClinicalRecommendation(wizardSnapshot)
 
@@ -677,6 +768,8 @@ class WoundViewModel(
 
         aiJob?.cancel()
         discardPendingPhoto()
+        activeWoundId = woundId.takeIf { it != -1L }
+        savedState[KEY_WOUND_ID] = activeWoundId
         _wizardState.value = WizardState()
         _evaluationState.value = EvaluationState()
         _configState.value = ConfigState(
@@ -690,14 +783,7 @@ class WoundViewModel(
         if (woundId != -1L) {
             viewModelScope.launch(Dispatchers.IO) {
                 // Alergias y antecedentes del paciente para el filtrado de seguridad
-                val wound = patientDao.getWoundById(woundId)
-                val patient = wound?.let { patientDao.getPatientById(it.patientId) }
-                _wizardState.update {
-                    it.copy(
-                        patientAllergies = patient?.allergies.orEmpty(),
-                        patientHistory = listOfNotNull(patient?.medicalHistory, patient?.medication).joinToString(" ")
-                    )
-                }
+                refreshPatientSafetyData()
 
                 val latestEval = patientDao.getLatestEvaluationForWound(woundId)
                 if (latestEval != null) {
