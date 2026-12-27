@@ -525,4 +525,5 @@
     <string name="exit_eval_stay">Continuar a avaliar</string>
     <string name="scale_answered_format">Respondidos %1$d de %2$d</string>
     <string name="scale_incomplete_desc">Responda a todos os itens para obter o risco.</string>
+    <string name="braden_use_in_evaluation">Usar na avaliação (%1$d / 23)</string>
 </resources>
