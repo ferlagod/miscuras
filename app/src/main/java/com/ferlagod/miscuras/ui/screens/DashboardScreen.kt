@@ -251,13 +251,7 @@ fun DashboardScreen(
                 onClick = onQuickEvaluationClick,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-                    .shadow(
-                        elevation = 12.dp,
-                        shape = RoundedCornerShape(24.dp),
-                        ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                        spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                    ),
+                    .padding(bottom = 16.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = Color.Transparent
                 ),
@@ -862,11 +856,6 @@ private fun AddPatientBottomSheet(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.quick_evaluation_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
