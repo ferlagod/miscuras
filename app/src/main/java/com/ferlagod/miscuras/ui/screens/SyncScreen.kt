@@ -17,6 +17,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -104,7 +106,8 @@ private fun MainButton(text: Int, enabled: Boolean, busy: Boolean, onClick: () -
 }
 
 @Composable
-private fun Field(value: String, onChange: (String) -> Unit, label: Int, hint: Int? = null, secret: Boolean = false, uri: Boolean = false, error: Int? = null) {
+private fun Field(value: String, onChange: (String) -> Unit, label: Int, hint: Int? = null, secret: Boolean = false, uri: Boolean = false, error: String? = null, help: String? = null) {
+    var visible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -112,8 +115,18 @@ private fun Field(value: String, onChange: (String) -> Unit, label: Int, hint: I
         placeholder = hint?.let { { Text(stringResource(it)) } },
         singleLine = true,
         isError = error != null,
-        supportingText = error?.let { { Text(stringResource(it)) } },
-        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        supportingText = (error ?: help)?.let { { Text(it) } },
+        trailingIcon = if (secret) {
+            {
+                IconButton(onClick = { visible = !visible }) {
+                    Icon(
+                        if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        contentDescription = stringResource(if (visible) R.string.cd_hide_password else R.string.cd_show_password)
+                    )
+                }
+            }
+        } else null,
+        visualTransformation = if (secret && !visible) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
             autoCorrectEnabled = false,
             keyboardType = if (secret) KeyboardType.Password else if (uri) KeyboardType.Uri else KeyboardType.Text
@@ -161,7 +174,12 @@ private fun PassphraseContent(setup: SyncSetupState, onActivate: (String) -> Uni
     var passphrase by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
     val creating = !setup.existingData
-    val mismatch = creating && repeat.isNotEmpty() && repeat != passphrase
+    // El botón está siempre activo: al pulsarlo se indica qué falta
+    var tried by remember { mutableStateOf(false) }
+    val tooShort = if (creating) passphrase.length < SyncCrypto.MIN_PASSPHRASE else passphrase.isEmpty()
+    val mismatch = creating && repeat != passphrase
+    val count = stringResource(R.string.sync_pass_count, passphrase.length, SyncCrypto.MIN_PASSPHRASE)
+    val shortError = if (creating) stringResource(R.string.sync_pass_short, SyncCrypto.MIN_PASSPHRASE, passphrase.length) else stringResource(R.string.sync_pass_open_title)
 
     Text(
         stringResource(if (creating) R.string.sync_pass_new_title else R.string.sync_pass_open_title),
@@ -172,11 +190,20 @@ private fun PassphraseContent(setup: SyncSetupState, onActivate: (String) -> Uni
         if (creating) stringResource(R.string.sync_pass_new_text, SyncCrypto.MIN_PASSPHRASE) else stringResource(R.string.sync_pass_open_text),
         style = MaterialTheme.typography.bodyMedium
     )
-    Field(passphrase, { passphrase = it }, R.string.sync_pass_label, secret = true)
-    if (creating) Field(repeat, { repeat = it }, R.string.sync_pass_repeat, secret = true, error = if (mismatch) R.string.sync_pass_mismatch else null)
+    Field(
+        passphrase, { passphrase = it }, R.string.sync_pass_label, secret = true,
+        error = if (tooShort && (tried || repeat.isNotEmpty())) shortError else null,
+        help = if (creating && tooShort) count else null
+    )
+    if (creating) Field(
+        repeat, { repeat = it }, R.string.sync_pass_repeat, secret = true,
+        error = if (mismatch && (tried || repeat.isNotEmpty())) stringResource(R.string.sync_pass_mismatch) else null
+    )
     ErrorText(setup.error)
-    val valid = if (creating) passphrase.length >= SyncCrypto.MIN_PASSPHRASE && repeat == passphrase else passphrase.isNotEmpty()
-    MainButton(R.string.sync_activate, valid, setup.busy) { onActivate(passphrase) }
+    MainButton(R.string.sync_activate, true, setup.busy) {
+        tried = true
+        if (!tooShort && !mismatch) onActivate(passphrase)
+    }
 }
 
 @Composable
