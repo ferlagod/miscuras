@@ -153,7 +153,8 @@ data class EvaluationState(
     val noMatchFound: Boolean = false,
     val safetyAlerts: List<com.ferlagod.miscuras.domain.rules.SafetyAlert> = emptyList(),
     val aiResponse: String? = null,
-    val isAiLoading: Boolean = false
+    val isAiLoading: Boolean = false,
+    val aiFailed: Boolean = false
 )
 
 /**
@@ -516,7 +517,11 @@ class WoundViewModel(
             context.getString(R.string.rep_unspecified)
         }
         
-        val aiPlan = eval.aiResponse ?: context.getString(R.string.rep_pending)
+        val aiPlan = listOfNotNull(
+            eval.familiaRecomendada?.let { ClinicalTermMapper.translateFamilies(it, context) },
+            eval.cureFrequency?.let { context.getString(R.string.frequency_format, tr(it)) },
+            eval.aiResponse
+        ).joinToString("\n").ifEmpty { context.getString(R.string.rep_pending) }
 
         val bradenText = if (eval.bradenScore != null) {
             val riskText = when {
@@ -581,16 +586,9 @@ class WoundViewModel(
                         isLoading = false,
                         noMatchFound = result.productos.isEmpty(),
                         aiResponse = null,
-                        isAiLoading = true
+                        aiFailed = false,
+                        isAiLoading = false
                     )
-                }
-
-                aiJob = viewModelScope.launch(Dispatchers.IO) {
-                    val respuesta = evaluateWoundUseCase.getAiExplanation(wizardSnapshot, result.familiaRecomendada, _configState.value.currentLanguage)
-                    // Evitar que una respuesta tardía de una búsqueda anterior sobrescriba la actual
-                    if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true) {
-                        _evaluationState.update { it.copy(aiResponse = respuesta, isAiLoading = false) }
-                    }
                 }
             } else {
                 _evaluationState.update {
@@ -607,9 +605,26 @@ class WoundViewModel(
                         isLoading = false,
                         noMatchFound = true,
                         aiResponse = null,
+                        aiFailed = false,
                         isAiLoading = false
                     )
                 }
+            }
+        }
+    }
+
+    /** Pide la explicación educativa a la IA. Solo a petición: implica enviar datos clínicos a Google. */
+    fun requestAiExplanation() {
+        val families = _evaluationState.value.familiaRecomendada ?: return
+        if (_evaluationState.value.isAiLoading) return
+        val snapshot = _wizardState.value
+        _evaluationState.update { it.copy(isAiLoading = true, aiFailed = false) }
+        aiJob?.cancel()
+        aiJob = viewModelScope.launch(Dispatchers.IO) {
+            val respuesta = evaluateWoundUseCase.getAiExplanation(snapshot, families, _configState.value.currentLanguage)
+            // Una respuesta tardía de una búsqueda anterior no debe sobrescribir la actual
+            if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true) {
+                _evaluationState.update { it.copy(aiResponse = respuesta, aiFailed = respuesta == null, isAiLoading = false) }
             }
         }
     }

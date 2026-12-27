@@ -356,7 +356,8 @@ fun WoundScreen(
                     context = context,
                     onEditStep = { step -> viewModel.goToStep(step) },
                     onOpenBraden = { viewModel.showBraden() },
-                    onOpenResvech = { viewModel.showResvech() }
+                    onOpenResvech = { viewModel.showResvech() },
+                    onRequestAi = { viewModel.requestAiExplanation() }
                 )
             }
             ScreenState.Glossary -> {
@@ -1306,7 +1307,8 @@ private fun ResultsContent(
     context: android.content.Context,
     onEditStep: (com.ferlagod.miscuras.ui.WizardStep) -> Unit = {},
     onOpenBraden: () -> Unit = {},
-    onOpenResvech: () -> Unit = {}
+    onOpenResvech: () -> Unit = {},
+    onRequestAi: () -> Unit = {}
 ) {
     var selectedProduct by remember { mutableStateOf<ApositoEntity?>(null) }
 
@@ -1694,7 +1696,14 @@ private fun ResultsContent(
                     AiResponseCard(
                         isLoading = evaluationState.isAiLoading,
                         response = evaluationState.aiResponse,
-                        )
+                        offlineText = if (evaluationState.aiFailed) stringResource(
+                            R.string.ai_offline_format,
+                            ClinicalTermMapper.translateClinicalTerm(wizardState.selectedLecho, context),
+                            ClinicalTermMapper.translateClinicalTerm(wizardState.selectedExudado, context),
+                            ClinicalTermMapper.translateFamilies(evaluationState.familiaRecomendada.orEmpty(), context)
+                        ) else null,
+                        onRequest = onRequestAi
+                    )
                 }
 
                 // Imagen del lecho
@@ -3340,7 +3349,7 @@ private fun SafetyAlertsCard(alerts: List<com.ferlagod.miscuras.domain.rules.Saf
 }
 
 @Composable
-private fun AiResponseCard(isLoading: Boolean, response: String?, ) {
+private fun AiResponseCard(isLoading: Boolean, response: String?, offlineText: String?, onRequest: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -3381,10 +3390,19 @@ private fun AiResponseCard(isLoading: Boolean, response: String?, ) {
                     CircularProgressIndicator(
                         color = MaterialTheme.colorScheme.onTertiaryContainer
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                }
+            } else if (response == null) {
+                // Solo se consulta a la IA si el profesional lo pide
+                Text(
+                    text = offlineText?.let { stringResource(R.string.ai_offline_title) + "\n\n" + it } ?: stringResource(R.string.ai_request_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(onClick = onRequest, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = stringResource(R.string.analyzing_wound),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        stringResource(if (offlineText != null) R.string.ai_retry_button else R.string.ai_request_button),
                         color = MaterialTheme.colorScheme.onTertiaryContainer
                     )
                 }
@@ -3395,7 +3413,7 @@ private fun AiResponseCard(isLoading: Boolean, response: String?, ) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = parseSimpleMarkdown(response ?: stringResource(R.string.ai_response_error)),
+                        text = parseSimpleMarkdown(response),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Start,

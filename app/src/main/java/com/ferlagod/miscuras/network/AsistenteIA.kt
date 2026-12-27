@@ -67,7 +67,7 @@ object AsistenteIA {
 
     /**
      * Envía los datos locales de tu app a Gemini para que redacte la explicación.
-     * @return Par (texto, esFallback). esFallback = true si el texto es la explicación local de contingencia.
+     * @return La explicación, o null si no hay conexión o la respuesta no es válida.
      */
     suspend fun obtenerExplicacionEducativa(
         etiologia: String,
@@ -80,18 +80,17 @@ object AsistenteIA {
         tamanoAncho: String,
         tamanoProfundidad: String,
         tieneCavitacion: Boolean,
-        detallesCavitacion: String,
         bordes: String,
         zonaEspecial: String,
         pielPerilesional: String,
         recomendacionBD: String,
         dolor: Int,
         idioma: String
-    ): Pair<String, Boolean> {
+    ): String? {
         val infText = if (infeccion) "Sí (Germen: $germen)" else "No"
         val depthStr = if (tamanoProfundidad.isNotEmpty()) " x $tamanoProfundidad" else ""
         val tamText = if (tamanoLargo.isNotEmpty() && tamanoAncho.isNotEmpty()) "${tamanoLargo}x${tamanoAncho}$depthStr cm" else "No especificado"
-        val cavitacionText = if (tieneCavitacion) "Sí (${if (detallesCavitacion.isNotEmpty()) detallesCavitacion else "Sin detalles"})" else "No"
+        val cavitacionText = if (tieneCavitacion) "Sí" else "No"
         
         val promptUsuario = """
             Datos clínicos de la evaluación:
@@ -113,26 +112,14 @@ object AsistenteIA {
             Devuelve un JSON estrictamente con los campos objetivo_time, justificacion_aposito, consejo_clinico.
         """.trimIndent()
 
-        // 3. Fallback local de contingencia
-        fun construirFallback(): String {
-            val infPart = if (infeccion) "y reducir la carga bacteriana provocada por $germen" else "evitando complicaciones"
-            val dolorPart = if (dolor >= 4) " y manejando el dolor local ($dolor/10) mediante técnicas atraumáticas" else ""
-            return "Objetivo TIMERS: Preparar el lecho de la herida ($lecho) en una lesión de etiología $etiologia (Zona: $zonaEspecial), gestionar el exudado${if (tipoExudado.isNotBlank()) " $tipoExudado" else ""} ($exudado), cuidar los bordes ($bordes) y proteger la piel perilesional ($pielPerilesional)$dolorPart.\n\n" +
-                   "Justificación: El uso de $recomendacionBD está indicado para mantener un ambiente húmedo óptimo $infPart.\n\n" +
-                   "Consejo Clínico: Evaluar regularmente el estado de la piel perilesional y aplicar barrera protectora si es necesario."
-        }
-
-        var fallback = false
-        fun fallbackText(): String { fallback = true; return construirFallback() }
-
-        val texto = try {
+        return try {
             val response = generativeModel.generateContent(promptUsuario)
             val textoIA = response.text
             if (textoIA.isNullOrBlank()) {
                 if (BuildConfig.DEBUG) {
                     Log.e("AsistenteIA", "Error en IA (Respuesta nula o bloqueada)")
                 }
-                fallbackText()
+                null
             } else {
                 try {
                     // Limpiar markdown residual si Gemini lo devuelve a pesar del mimeType
@@ -147,15 +134,20 @@ object AsistenteIA {
                         if (BuildConfig.DEBUG) {
                             Log.e("AsistenteIA", "Error en IA (JSON incompleto)")
                         }
-                        fallbackText()
+                        null
                     } else {
-                        val formattedResponse = "Objetivo TIME: $objetivo\n\nJustificación: $justificacion\n\nConsejo Clínico: $consejo"
+                        val (tObjetivo, tJustificacion, tConsejo) = when (idioma) {
+                            "en" -> Triple("TIME goal", "Rationale", "Clinical advice")
+                            "pt" -> Triple("Objetivo TIME", "Justificação", "Conselho clínico")
+                            else -> Triple("Objetivo TIME", "Justificación", "Consejo clínico")
+                        }
+                        val formattedResponse = "$tObjetivo: $objetivo\n\n$tJustificacion: $justificacion\n\n$tConsejo: $consejo"
                         
                         if (formattedResponse.length < 100) {
                             if (BuildConfig.DEBUG) {
                                 Log.e("AsistenteIA", "Error en IA (Respuesta escueta)")
                             }
-                            fallbackText()
+                            null
                         } else {
                             formattedResponse
                         }
@@ -164,15 +156,14 @@ object AsistenteIA {
                     if (BuildConfig.DEBUG) {
                         Log.e("AsistenteIA", "Error en IA (Fallo de parseo)")
                     }
-                    fallbackText()
+                    null
                 }
             }
         } catch (e: Exception) {
             if (BuildConfig.DEBUG) {
                 Log.e("AsistenteIA", "Error en IA (Excepción de red o API)")
             }
-            fallbackText()
+            null
         }
-        return texto to fallback
     }
 }

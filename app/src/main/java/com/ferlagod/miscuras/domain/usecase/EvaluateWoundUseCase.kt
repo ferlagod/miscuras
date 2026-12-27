@@ -135,7 +135,7 @@ class EvaluateWoundUseCase(
     }
 
     suspend fun getAiExplanation(state: WizardState, familiaFormateada: String, language: String): String? = withContext(Dispatchers.IO) {
-        val rawKey = "v3|$language|${state.selectedEtiology}|${state.selectedLecho}|${state.selectedExudado}|${state.selectedExudateType}|${state.selectedInfeccion}|${state.infectionGerm}|${state.woundLength}|${state.woundWidth}|${state.woundDepth}|${state.hasCavitation}|${state.cavitationDetails}|${state.selectedBordes}|${state.selectedPerilesional}|${familiaFormateada}|${state.painLevel.toInt()}|${state.specialLocation}"
+        val rawKey = "v4|$language|${state.selectedEtiology}|${state.selectedLecho}|${state.selectedExudado}|${state.selectedExudateType}|${state.selectedInfeccion}|${state.infectionGerm}|${state.woundLength}|${state.woundWidth}|${state.woundDepth}|${state.hasCavitation}|${state.selectedBordes}|${state.selectedPerilesional}|${familiaFormateada}|${state.painLevel.toInt()}|${state.specialLocation}"
         val cacheKey = rawKey.sha256()
         val cachedResponse = repository.getCachedAiResponse(cacheKey)
 
@@ -143,7 +143,7 @@ class EvaluateWoundUseCase(
             return@withContext cachedResponse
         }
 
-        val (respuesta, esFallback) = AsistenteIA.obtenerExplicacionEducativa(
+        val respuesta = AsistenteIA.obtenerExplicacionEducativa(
             etiologia = state.selectedEtiology,
             lecho = state.selectedLecho,
             exudado = state.selectedExudado,
@@ -154,7 +154,6 @@ class EvaluateWoundUseCase(
             tamanoAncho = state.woundWidth,
             tamanoProfundidad = state.woundDepth,
             tieneCavitacion = state.hasCavitation,
-            detallesCavitacion = state.cavitationDetails,
             bordes = state.selectedBordes,
             zonaEspecial = state.specialLocation,
             pielPerilesional = state.selectedPerilesional,
@@ -163,9 +162,8 @@ class EvaluateWoundUseCase(
             idioma = language
         )
         
-        // Solo se cachean respuestas reales de la IA: el texto de contingencia offline no debe
-        // bloquear durante 7 días la explicación cuando vuelva la conexión.
-        if (respuesta.isNotBlank() && !esFallback) {
+        // Los fallos no se cachean: la explicación debe poder pedirse de nuevo al volver la conexión
+        if (!respuesta.isNullOrBlank()) {
             repository.saveCachedAiResponse(cacheKey, respuesta)
         }
         
