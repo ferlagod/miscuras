@@ -158,7 +158,8 @@ fun WoundDetailScreen(
                                         patient = currentPatient,
                                         wound = wound,
                                         evaluations = evaluations,
-                                        outputFile = pdfFile
+                                        outputFile = pdfFile,
+                                        localizedContext = context
                                     )
                                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                                         isGeneratingPdf = false
@@ -682,8 +683,41 @@ private fun TimelineEvaluationItem(
                     )
                 }
 
+                // Resto de la valoración, plegado para que el historial siga siendo fácil de recorrer
+                var showDetails by androidx.compose.runtime.saveable.rememberSaveable(eval.id) { mutableStateOf(false) }
+                if (showDetails) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val exudate = tr(eval.exudateLevel) + if (eval.exudateType.isNotBlank()) " (${tr(eval.exudateType)})" else ""
+                    listOf(
+                        R.string.etiology_label to tr(eval.etiology),
+                        R.string.lbl_exudate to exudate,
+                        R.string.lbl_edges to tr(eval.edges),
+                        R.string.lbl_skin to tr(eval.perilesional),
+                        R.string.lbl_pain to "${eval.painLevel.toInt()}/10",
+                        R.string.lbl_cavity to if (eval.hasCavitation) eval.cavitationDetails.ifBlank { stringResource(R.string.yes) } else "",
+                        R.string.lbl_location to eval.specialLocation?.takeIf { it != "Ninguno" }?.let(tr).orEmpty()
+                    ).filter { it.second.isNotBlank() }.forEach { (label, value) ->
+                        Text(
+                            "${stringResource(label)}: $value",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                TextButton(onClick = { showDetails = !showDetails }, contentPadding = PaddingValues(0.dp)) {
+                    Text(stringResource(if (showDetails) R.string.history_details_hide else R.string.history_details_show))
+                }
+
+                if (!eval.notes.isNullOrBlank()) {
+                    Text(
+                        "${stringResource(R.string.lbl_notes)}: ${eval.notes}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
                 // Treatment
-                Spacer(modifier = Modifier.height(8.dp))
                 val (families, schedule) = com.ferlagod.miscuras.ui.ClinicalTermMapper.translateTreatment(eval.recommendedTreatment, chipContext)
                 Text(
                     text = stringResource(R.string.eval_treatment_format, families) +
