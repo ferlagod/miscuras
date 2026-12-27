@@ -1437,31 +1437,34 @@ private fun ResultsContent(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )
-        }
-    ) { innerPadding ->
-        if (evaluationState.noMatchFound) {
-            // — Sin resultados —
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
-            ) {
-                // Las alertas de seguridad deben verse aunque no haya productos que mostrar
-                if (evaluationState.safetyAlerts.isNotEmpty()) {
-                    Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                        SafetyAlertsCard(alerts = evaluationState.safetyAlerts)
+        },
+        bottomBar = {
+            // Guardar siempre a la vista, sin tener que recorrer toda la lista de productos
+            if (onSaveEvaluation != null) {
+                Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = onSaveEvaluation,
+                        modifier = Modifier
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(androidx.compose.material.icons.Icons.Rounded.Save, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        val selected = evaluationState.selectedTreatmentProducts.size
+                        Text(
+                            stringResource(R.string.save_evaluation_button) + if (selected > 0) " ($selected)" else "",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        )
                     }
                 }
-                NoMatchContent(
-                    modifier = Modifier.fillMaxWidth(),
-                    lecho = wizardState.selectedLecho,
-                    exudado = wizardState.selectedExudado,
-                    infeccion = wizardState.selectedInfeccion,
-                )
             }
-        } else {
-            // — Con resultados —
+        }
+    ) { innerPadding ->
+        run {
+            // Misma pantalla con o sin productos: la valoración, la foto y el guardado siempre están disponibles
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1532,7 +1535,17 @@ private fun ResultsContent(
                 }
 
                 // Familia recomendada
-                item {
+                if (evaluationState.noMatchFound) {
+                    item {
+                        NoMatchContent(
+                            modifier = Modifier.fillMaxWidth(),
+                            lecho = wizardState.selectedLecho,
+                            exudado = wizardState.selectedExudado,
+                            infeccion = wizardState.selectedInfeccion,
+                        )
+                    }
+                }
+                if (evaluationState.familiaRecomendada != null) item {
                     RecommendedFamilyCard(
                         familia = ClinicalTermMapper.translateFamilies(evaluationState.familiaRecomendada ?: "", context),
                         )
@@ -1549,7 +1562,7 @@ private fun ResultsContent(
                 }
 
                 // Título de la sección de productos
-                item {
+                if (familiasPrimariasOrdenadas.isNotEmpty()) item {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = stringResource(R.string.primary_dressing_category),
@@ -1692,7 +1705,7 @@ private fun ResultsContent(
                 }
 
                 // AI Response
-                item {
+                if (evaluationState.familiaRecomendada != null) item {
                     AiResponseCard(
                         isLoading = evaluationState.isAiLoading,
                         response = evaluationState.aiResponse,
@@ -1820,30 +1833,6 @@ private fun ResultsContent(
                         modifier = Modifier.fillMaxWidth().height(50.dp)
                     ) {
                         Text(stringResource(R.string.suggest_product_button))
-                    }
-                }
-                
-                // Botón de Guardado Final
-                if (onSaveEvaluation != null) {
-                    item {
-                        Spacer(modifier = Modifier.height(24.dp))
-                        Button(
-                            onClick = onSaveEvaluation,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary
-                            )
-                        ) {
-                            Icon(androidx.compose.material.icons.Icons.Rounded.Save, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                stringResource(R.string.save_evaluation_button),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
                     }
                 }
             }
