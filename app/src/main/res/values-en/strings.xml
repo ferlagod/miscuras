@@ -519,4 +519,10 @@
     <string name="photo_compare_hint">Pinch to zoom · Double-tap to reset</string>
     <string name="photo_compare_before_format">Before: %1$s</string>
     <string name="photo_compare_after_format">After: %1$s</string>
+    <string name="exit_eval_title">Leave the evaluation?</string>
+    <string name="exit_eval_text">There is unsaved data. If you leave now, it will be lost.</string>
+    <string name="exit_eval_confirm">Leave without saving</string>
+    <string name="exit_eval_stay">Keep evaluating</string>
+    <string name="scale_answered_format">%1$d of %2$d answered</string>
+    <string name="scale_incomplete_desc">Answer every item to obtain the risk level.</string>
 </resources>

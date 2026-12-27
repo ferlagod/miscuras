@@ -180,16 +180,40 @@ fun WoundScreen(
         else -> ScreenState.Selection
     }
 
-    // Atrás desde una escala abierta dentro de la evaluación vuelve a la evaluación
-    BackHandler(enabled = currentScreenState == ScreenState.Braden || currentScreenState == ScreenState.Resvech) {
-        if (currentScreenState == ScreenState.Braden) viewModel.hideBraden() else viewModel.hideResvech()
+    var showExitConfirm by rememberSaveable { mutableStateOf(false) }
+    val requestExit = { if (viewModel.hasUnsavedChanges()) showExitConfirm = true else onExit() }
+
+    // Atrás nunca descarta la evaluación en silencio: cierra la herramienta abierta, retrocede un
+    // paso o, si se va a salir con datos sin guardar, pide confirmación.
+    BackHandler(enabled = currentScreenState != ScreenState.Splash) {
+        when (currentScreenState) {
+            ScreenState.Braden -> viewModel.hideBraden()
+            ScreenState.Resvech -> viewModel.hideResvech()
+            ScreenState.Glossary -> viewModel.hideGlossary()
+            ScreenState.ArMeasure -> viewModel.hideArMeasure()
+            ScreenState.Results -> viewModel.previousStep()
+            else -> if (configState.isExpertMode || wizardState.currentWizardStep == com.ferlagod.miscuras.ui.WizardStep.ETIOLOGY) {
+                requestExit()
+            } else {
+                viewModel.previousStep()
+            }
+        }
     }
 
-    BackHandler(
-        enabled = currentScreenState == ScreenState.Results || 
-                 (currentScreenState == ScreenState.Selection && wizardState.currentWizardStep != com.ferlagod.miscuras.ui.WizardStep.ETIOLOGY && !configState.isExpertMode)
-    ) {
-        viewModel.previousStep()
+    if (showExitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirm = false },
+            title = { Text(stringResource(R.string.exit_eval_title)) },
+            text = { Text(stringResource(R.string.exit_eval_text)) },
+            confirmButton = {
+                TextButton(onClick = { showExitConfirm = false; onExit() }) {
+                    Text(stringResource(R.string.exit_eval_confirm), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                Button(onClick = { showExitConfirm = false }) { Text(stringResource(R.string.exit_eval_stay)) }
+            }
+        )
     }
 
     if (showSettings) {
@@ -310,7 +334,7 @@ fun WoundScreen(
                         onArMeasureClick = { viewModel.showArMeasure() },
                         onBradenClick = { viewModel.showBraden() },
                         onToggleExpertMode = { viewModel.toggleExpertMode() },
-                        onExit = onExit
+                        onExit = requestExit
                     )
                 }
             }

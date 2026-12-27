@@ -188,6 +188,8 @@ class WoundViewModel(
     private val savedState: androidx.lifecycle.SavedStateHandle
 ) : ViewModel() {
 
+    private var restoredFromProcessDeath = false
+
     /** Herida que se está evaluando (null en evaluación rápida). */
     private var activeWoundId: Long? = null
 
@@ -204,7 +206,9 @@ class WoundViewModel(
     private var saveJob: kotlinx.coroutines.Job? = null
 
     /** Foto tomada en la evaluación en curso que aún no pertenece a ninguna evaluación guardada. */
-    private var pendingPhotoPath: String? = null
+    private var pendingPhotoPath: String?
+        get() = savedState.get<String>(KEY_PENDING_PHOTO)
+        set(value) { savedState[KEY_PENDING_PHOTO] = value }
 
     private val _backupState = MutableStateFlow<BackupState>(BackupState.Idle)
     val backupState: StateFlow<BackupState> = _backupState.asStateFlow()
@@ -214,7 +218,7 @@ class WoundViewModel(
         savedState.get<android.os.Bundle>(KEY_WIZARD)?.let { saved ->
             val restored = WizardState.fromBundle(saved)
             _wizardState.value = restored
-            pendingPhotoPath = restored.photoPath
+            restoredFromProcessDeath = restored != WizardState()
             activeWoundId = savedState.get<Long>(KEY_WOUND_ID)
             _evaluationState.value = EvaluationState(
                 bradenScore = savedState.get<Int>(KEY_BRADEN),
@@ -250,6 +254,23 @@ class WoundViewModel(
         }
     }
 
+    /** Datos con los que se abrió la evaluación, para detectar cambios sin guardar. */
+    private var baseline: WizardState = WizardState()
+
+    /** Indica si se perdería algo al salir de la evaluación sin guardar. */
+    fun hasUnsavedChanges(): Boolean {
+        val eval = _evaluationState.value
+        if (eval.bradenScore != null || eval.resvechScore != null || pendingPhotoPath != null) return true
+        if (restoredFromProcessDeath) return true
+        val base = baseline
+        val w = _wizardState.value
+        return w.copy(
+            currentWizardStep = base.currentWizardStep,
+            patientAllergies = base.patientAllergies,
+            patientHistory = base.patientHistory
+        ) != base
+    }
+
     /** Relee de la base de datos las alergias y antecedentes del paciente de la herida activa. */
     private suspend fun refreshPatientSafetyData() {
         val woundId = activeWoundId ?: return
@@ -265,6 +286,7 @@ class WoundViewModel(
 
     companion object {
         private const val KEY_WIZARD = "wizard"
+        private const val KEY_PENDING_PHOTO = "pending_photo"
         private const val KEY_WOUND_ID = "wound_id"
         private const val KEY_BRADEN = "braden"
         private const val KEY_RESVECH = "resvech"
@@ -770,6 +792,8 @@ class WoundViewModel(
         discardPendingPhoto()
         activeWoundId = woundId.takeIf { it != -1L }
         savedState[KEY_WOUND_ID] = activeWoundId
+        baseline = WizardState()
+        restoredFromProcessDeath = false
         _wizardState.value = WizardState()
         _evaluationState.value = EvaluationState()
         _configState.value = ConfigState(
@@ -805,6 +829,7 @@ class WoundViewModel(
                             cavitationDetails = latestEval.cavitationDetails
                         )
                     }
+                    baseline = _wizardState.value
                 }
             }
         }

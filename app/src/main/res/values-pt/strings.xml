@@ -519,4 +519,10 @@
     <string name="photo_compare_hint">Belisque para ampliar · Toque duplo para repor</string>
     <string name="photo_compare_before_format">Antes: %1$s</string>
     <string name="photo_compare_after_format">Depois: %1$s</string>
+    <string name="exit_eval_title">Sair da avaliação?</string>
+    <string name="exit_eval_text">Há dados por guardar. Se sair agora, serão perdidos.</string>
+    <string name="exit_eval_confirm">Sair sem guardar</string>
+    <string name="exit_eval_stay">Continuar a avaliar</string>
+    <string name="scale_answered_format">Respondidos %1$d de %2$d</string>
+    <string name="scale_incomplete_desc">Responda a todos os itens para obter o risco.</string>
 </resources>
