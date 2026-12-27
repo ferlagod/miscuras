@@ -46,11 +46,15 @@ class RulesEngine {
             Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
                 .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
 
-        /** Herida cavitada: marcada explícitamente o con profundidad numérica > 0. */
+        /** Herida cavitada: marcada explícitamente, con bordes socavados o con profundidad > 0. */
         fun isCavitated(state: WizardState): Boolean {
             val depth = state.woundDepth.replace(",", ".").trim().toFloatOrNull()
-            return state.hasCavitation || (depth != null && depth > 0f)
+            return state.hasCavitation || state.selectedBordes == "Socavados" || (depth != null && depth > 0f)
         }
+
+        /** Maceración en los bordes o en la piel perilesional: hay que proteger la piel. */
+        fun isMacerated(state: WizardState): Boolean =
+            state.selectedBordes == "Macerados" || state.selectedPerilesional == "Macerada"
 
         /** Antibióticos tópicos (y combinaciones con antibiótico) detectados por su ficha. */
         fun isTopicalAntibiotic(p: ApositoEntity): Boolean {
@@ -111,6 +115,17 @@ class RulesEngine {
             alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_cavity))
         }
 
+        if (isMacerated(state)) {
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_macerated))
+        }
+        when (state.selectedPerilesional) {
+            "Eccematosa" -> alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_eczema))
+            "Eritematosa" -> alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_erythema))
+        }
+        if (state.selectedBordes == "Hiperqueratósicos" || state.selectedBordes == "Epibólicos (enrollados)") {
+            alerts.add(SafetyAlert(AlertSeverity.INFO, R.string.sa_stalled_edges))
+        }
+
         return alerts
     }
 
@@ -128,6 +143,10 @@ class RulesEngine {
 
         if (families.contains("Compresión Bicomponente")) {
             alerts.add(SafetyAlert(AlertSeverity.CRITICAL, R.string.sa_compression))
+        }
+
+        if (families.contains("TPN") && state.selectedInfeccion) {
+            alerts.add(SafetyAlert(AlertSeverity.CRITICAL, R.string.sa_npwt_infected))
         }
 
         return alerts
@@ -207,6 +226,9 @@ class RulesEngine {
                 families.add("Hidrofibra")
             }
         }
+
+        // Bordes o piel macerados: añadir protección cutánea
+        if (isMacerated(state)) families.add("Protector Cutaneo")
 
         // Cadexómero Yodado en lecho seco necesita hidratación
         if (families.contains("Cadexómero Yodado") && (state.selectedExudado == "Nulo" || state.selectedExudado == "Bajo")) {

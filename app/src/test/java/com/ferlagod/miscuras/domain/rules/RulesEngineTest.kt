@@ -160,4 +160,27 @@ class RulesEngineTest {
         assertEquals(expected, ClinicalTermMapper.splitFamilies("Plata y Carbón y plata y TPN"))
         assertEquals(expected, ClinicalTermMapper.splitFamilies("Plata, Carbón y plata, TPN"))
     }
+
+    @Test
+    fun underminedEdges_countAsCavity() {
+        val state = WizardState(selectedLecho = "Granulación", selectedExudado = "Moderado", selectedBordes = "Socavados")
+        assertTrue(RulesEngine.isCavitated(state))
+        assertTrue(RulesEngine().applyEtiologyOverrides("Espuma Poliuretano", "UPP", state).contains("Hidrofibra"))
+    }
+
+    @Test
+    fun maceratedSkin_addsSkinProtection() {
+        val state = WizardState(selectedLecho = "Granulación", selectedExudado = "Alto", selectedPerilesional = "Macerada")
+        val engine = RulesEngine()
+        assertTrue(engine.applyEtiologyOverrides("Espuma Poliuretano", "UPP", state).contains("Protector Cutaneo"))
+        assertTrue(engine.generateSafetyAlerts(state).any { it.textRes == R.string.sa_macerated })
+    }
+
+    @Test
+    fun npwtOnInfectedWound_warns() {
+        val engine = RulesEngine()
+        val infected = WizardState(selectedLecho = "Granulación", selectedExudado = "Alto", selectedInfeccion = true)
+        assertTrue(engine.generatePostRecommendationAlerts(infected, "Plata / TPN").any { it.textRes == R.string.sa_npwt_infected })
+        assertFalse(engine.generatePostRecommendationAlerts(infected.copy(selectedInfeccion = false), "TPN").any { it.textRes == R.string.sa_npwt_infected })
+    }
 }
