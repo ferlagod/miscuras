@@ -2664,6 +2664,10 @@ fun SettingsDialog(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+                com.ferlagod.miscuras.ui.AppLockSetting()
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
                 // --- SUGERENCIAS ---
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(

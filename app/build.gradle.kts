@@ -108,6 +108,9 @@ dependencies {
     // Tareas en segundo plano (sincronización y recordatorio de curas)
     implementation("androidx.work:work-runtime-ktx:2.11.2")
 
+    // Bloqueo con huella o PIN del teléfono
+    implementation("androidx.biometric:biometric:1.1.0")
+
     // Librería oficial para usar Gemini en Android
     implementation(libs.generativeai)
 

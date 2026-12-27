@@ -727,7 +727,7 @@
     <string name="agenda_today">Hoy</string>
     <string name="agenda_upcoming">Próximos días</string>
     <string name="agenda_unevaluated">Sin evaluar</string>
-    <string name="agenda_card_pending">%1$d atrasadas · %2$d para hoy</string>
+    <string name="agenda_card_pending">Atrasadas: %1$d · Hoy: %2$d</string>
     <string name="agenda_card_clear">No hay curas pendientes hoy</string>
     <string name="agenda_sort_urgency">Por urgencia</string>
     <string name="agenda_sort_room">Por habitación</string>
@@ -740,4 +740,10 @@
     <string name="reminder_channel">Recordatorio de curas</string>
     <string name="reminder_denied">Activa las notificaciones de Mis Curas en los ajustes del teléfono.</string>
     <string name="cd_more_options">Más opciones</string>
+    <string name="lock_title">Bloqueo de la app</string>
+    <string name="lock_desc">Pide huella, cara o PIN del teléfono al abrir la app y tras un minuto en segundo plano. También impide las capturas de pantalla.</string>
+    <string name="lock_screen_title">Mis Curas está bloqueada</string>
+    <string name="lock_unlock">Desbloquear</string>
+    <string name="lock_prompt">Confirma que eres tú</string>
+    <string name="lock_needs_credential">Configura antes un bloqueo de pantalla en el teléfono.</string>
 </resources>
