@@ -707,14 +707,7 @@ private fun PatientCard(
             }
 
             if (onDeleteClick != null) {
-                IconButton(onClick = onDeleteClick) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = stringResource(R.string.cd_delete_patient),
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                com.ferlagod.miscuras.ui.components.DeleteMenu(stringResource(R.string.cd_delete_patient), onDeleteClick)
             } else {
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,

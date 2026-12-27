@@ -5,8 +5,6 @@
     <string name="disclaimer_text">Esta aplicación es una herramienta de apoyo a la toma de decisiones clínicas y no reemplaza el juicio clínico independiente de un profesional sanitario cualificado. La Inteligencia Artificial proporciona sugerencias orientativas basadas en la información proporcionada; el diagnóstico y tratamiento definitivo son responsabilidad exclusiva del profesional.</string>
     <string name="accept_button">Entendido y Aceptar</string>
     <string name="splash_subtitle">Guía de apósitos para enfermeras</string>
-    <string name="welcome_title">¡Hola! Bienvenido a Mis Curas</string>
-    <string name="welcome_desc">Para recomendarte el mejor tratamiento, vamos a evaluar tu herida paso a paso. Comencemos con la etiología (origen).</string>
     <string name="etiology_label">Etiología</string>
     <string name="etiology_desc">Causa principal de la lesión</string>
     <string name="etiology_not_specified">No especificada</string>
@@ -741,4 +739,5 @@
     <string name="reminder_desc">Un aviso a las 8:00 si hay curas para hoy o atrasadas, sin nombres de pacientes.</string>
     <string name="reminder_channel">Recordatorio de curas</string>
     <string name="reminder_denied">Activa las notificaciones de Mis Curas en los ajustes del teléfono.</string>
+    <string name="cd_more_options">Más opciones</string>
 </resources>

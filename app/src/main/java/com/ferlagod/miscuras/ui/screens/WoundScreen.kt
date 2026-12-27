@@ -565,15 +565,8 @@ private fun SelectionContent(
             containerColor = Color.Transparent,
         topBar = {
             Column {
-                CenterAlignedTopAppBar(
+                TopAppBar(
                     title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(
-                                painter = painterResource(id = R.drawable.logo),
-                                contentDescription = stringResource(R.string.cd_logo),
-                                modifier = Modifier.size(36.dp).clip(CircleShape)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
                                     text = stringResource(R.string.selection_header_title),
@@ -594,7 +587,6 @@ private fun SelectionContent(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
                     },
                     navigationIcon = {
                         if (wizardState.currentWizardStep != com.ferlagod.miscuras.ui.WizardStep.ETIOLOGY) {
@@ -614,29 +606,31 @@ private fun SelectionContent(
                         }
                     },
                     actions = {
-                        IconButton(onClick = onToggleExpertMode) {
-                            Icon(
-                                imageVector = if (configState.isExpertMode) Icons.Rounded.List else Icons.Rounded.AutoAwesome,
-                                contentDescription = stringResource(R.string.expert_mode_title)
-                            )
+                        var menuOpen by remember { mutableStateOf(false) }
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.cd_more_options))
                         }
-                        IconButton(onClick = onBradenClick) {
-                            Icon(
-                                imageVector = Icons.Rounded.Warning,
-                                contentDescription = stringResource(R.string.cd_braden)
-                            )
-                        }
-                        IconButton(onClick = onGlossaryClick) {
-                            Icon(
-                                imageVector = Icons.Rounded.MenuBook,
-                                contentDescription = stringResource(R.string.cd_glossary)
-                            )
-                        }
-                        IconButton(onClick = onSettingsClick) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = stringResource(R.string.settings_title)
-                            )
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.expert_mode_title)) },
+                                    leadingIcon = { Icon(Icons.Rounded.List, contentDescription = null) },
+                                    onClick = { menuOpen = false; onToggleExpertMode() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.cd_braden)) },
+                                    leadingIcon = { Icon(Icons.Rounded.Warning, contentDescription = null) },
+                                    onClick = { menuOpen = false; onBradenClick() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.cd_glossary)) },
+                                    leadingIcon = { Icon(Icons.Rounded.MenuBook, contentDescription = null) },
+                                    onClick = { menuOpen = false; onGlossaryClick() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.settings_title)) },
+                                    leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                                    onClick = { menuOpen = false; onSettingsClick() }
+                                )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -761,28 +755,6 @@ private fun SelectionContent(
                         item {
                 val currentEtiologyTrans = ClinicalTermMapper.translateClinicalTerm(wizardState.selectedEtiology, context)
                 val optionsEtiologyTrans = WoundViewModel.opcionesEtiologia.map { ClinicalTermMapper.translateClinicalTerm(it, context) }.sorted()
-                
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Text(
-                            text = stringResource(R.string.welcome_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.welcome_desc),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-                }
                 
                 ChipGroupCard(
                     label = stringResource(R.string.etiology_label),

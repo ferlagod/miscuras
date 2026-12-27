@@ -5,8 +5,6 @@
     <string name="disclaimer_text">Este aplicativo é uma ferramenta de apoio à decisão clínica e não substitui o julgamento clínico independente de um profissional de saúde qualificado. A Inteligência Artificial fornece sugestões orientativas baseadas nas informações fornecidas; o diagnóstico e tratamento definitivos são de responsabilidade exclusiva do profissional.</string>
     <string name="accept_button">Entendido e Aceito</string>
     <string name="splash_subtitle">Guia de curativos para enfermeiras</string>
-    <string name="welcome_title">Olá! Bem-vindo ao Mis Curas</string>
-    <string name="welcome_desc">Para recomendar o melhor tratamento, vamos avaliar sua ferida passo a passo. Vamos começar com a etiologia (origem).</string>
     <string name="etiology_label">Etiologia</string>
     <string name="etiology_desc">Causa principal da lesão</string>
     <string name="etiology_not_specified">Não especificada</string>
@@ -741,4 +739,5 @@
     <string name="reminder_desc">Um aviso às 8:00 se houver tratamentos para hoje ou atrasados, sem nomes de pacientes.</string>
     <string name="reminder_channel">Lembrete de tratamentos</string>
     <string name="reminder_denied">Ative as notificações do Mis Curas nas definições do telefone.</string>
+    <string name="cd_more_options">Mais opções</string>
 </resources>
