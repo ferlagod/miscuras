@@ -63,6 +63,19 @@ interface PatientDao {
     """)
     fun getActiveWoundCureStatus(): Flow<List<com.ferlagod.miscuras.data.models.WoundCureStatus>>
 
+    /** Heridas activas con su paciente y su última cura, para la agenda y el recordatorio. */
+    @Query("""
+        SELECT h.id AS woundId, h.name AS woundName, p.anonymizedName AS patientName, p.roomNumber AS room,
+               e.timestamp AS lastEvaluationAt, e.cureIntervalHours AS cureIntervalHours
+        FROM heridas h
+        JOIN pacientes p ON p.id = h.patientId
+        LEFT JOIN evaluaciones e ON e.id = (
+            SELECT e2.id FROM evaluaciones e2 WHERE e2.woundId = h.id ORDER BY e2.timestamp DESC LIMIT 1
+        )
+        WHERE h.isDischarged = 0
+    """)
+    fun getAgenda(): Flow<List<com.ferlagod.miscuras.data.models.AgendaItem>>
+
     @Insert
     fun insertEvaluation(evaluation: EvaluationEntity): Long
 

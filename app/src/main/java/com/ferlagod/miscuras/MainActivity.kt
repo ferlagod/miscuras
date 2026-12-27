@@ -88,6 +88,9 @@ class MainActivity : AppCompatActivity() {
                                 onNavigateToWoundEval = {
                                     navController.navigate("wound_eval/-1")
                                 },
+                                onNavigateToAgenda = {
+                                    navController.navigate("agenda")
+                                },
                                 onNavigateToSync = {
                                     navController.navigate("sync")
                                 },
@@ -103,6 +106,14 @@ class MainActivity : AppCompatActivity() {
                                 onNavigateToGlossary = {
                                     navController.navigate("glossary")
                                 }
+                            )
+                        }
+
+                        composable("agenda") {
+                            com.ferlagod.miscuras.ui.screens.AgendaScreen(
+                                patientViewModel = patientViewModel,
+                                onBackClick = { navController.popBackStack() },
+                                onWoundClick = { woundId -> navController.navigate("wound_detail/$woundId") }
                             )
                         }
 

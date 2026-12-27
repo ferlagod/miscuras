@@ -724,4 +724,21 @@
     <string name="sync_err_passphrase">The encryption password is not correct.</string>
     <string name="sync_err_vault">The server folder now uses a different encryption password. Disconnect this device and connect it again.</string>
     <string name="sync_err_unknown">Could not sync.</string>
+    <string name="agenda_title">Care schedule</string>
+    <string name="agenda_overdue">Overdue</string>
+    <string name="agenda_today">Today</string>
+    <string name="agenda_upcoming">Coming days</string>
+    <string name="agenda_unevaluated">Not assessed</string>
+    <string name="agenda_card_pending">%1$d overdue · %2$d for today</string>
+    <string name="agenda_card_clear">No care due today</string>
+    <string name="agenda_sort_urgency">By urgency</string>
+    <string name="agenda_sort_room">By room</string>
+    <string name="agenda_empty">There are no active wounds.</string>
+    <string name="agenda_no_room">No room</string>
+    <string name="agenda_due">Due: %1$s</string>
+    <string name="agenda_no_schedule">No care schedule</string>
+    <string name="reminder_title">Daily reminder</string>
+    <string name="reminder_desc">A notification at 8:00 if care is due today or overdue, without patient names.</string>
+    <string name="reminder_channel">Care reminder</string>
+    <string name="reminder_denied">Turn on Mis Curas notifications in the phone settings.</string>
 </resources>

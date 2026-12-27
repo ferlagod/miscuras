@@ -73,4 +73,17 @@ class CureStatusTest {
         assertFalse(base.isComplete)
         assertTrue(WizardState(selectedEtiology = "UPP", selectedLecho = "Piel Intacta (Prevención)").isComplete)
     }
+
+    @Test
+    fun agenda_sections_andRoomOrder() {
+        val now = java.util.Calendar.getInstance().run { set(2026, 11, 27, 10, 0, 0); timeInMillis }
+        fun item(room: String, hoursAgo: Int?, interval: Int? = 24) =
+            AgendaItem(1, "w", "p", room, hoursAgo?.let { now - it * 3_600_000L }, interval)
+        assertEquals(AgendaSection.OVERDUE, item("1", 25).section(now))
+        assertEquals(AgendaSection.TODAY, item("1", 20).section(now))
+        assertEquals(AgendaSection.UPCOMING, item("1", 5).section(now))
+        assertEquals(AgendaSection.UNEVALUATED, item("1", null).section(now))
+        assertEquals(AgendaSection.UPCOMING, item("1", 500, null).section(now))
+        assertEquals(listOf("2A", "10", "101", ""), listOf("101", "", "10", "2A").map { item(it, 1) }.sortedWith(AgendaItem.byRoom).map { it.room })
+    }
 }

@@ -724,4 +724,21 @@
     <string name="sync_err_passphrase">La contraseña de cifrado no es correcta.</string>
     <string name="sync_err_vault">La carpeta del servidor usa ahora otra contraseña de cifrado. Desconecta este dispositivo y vuelve a conectarlo.</string>
     <string name="sync_err_unknown">No se ha podido sincronizar.</string>
+    <string name="agenda_title">Agenda de curas</string>
+    <string name="agenda_overdue">Atrasadas</string>
+    <string name="agenda_today">Hoy</string>
+    <string name="agenda_upcoming">Próximos días</string>
+    <string name="agenda_unevaluated">Sin evaluar</string>
+    <string name="agenda_card_pending">%1$d atrasadas · %2$d para hoy</string>
+    <string name="agenda_card_clear">No hay curas pendientes hoy</string>
+    <string name="agenda_sort_urgency">Por urgencia</string>
+    <string name="agenda_sort_room">Por habitación</string>
+    <string name="agenda_empty">No hay heridas activas.</string>
+    <string name="agenda_no_room">Sin habitación</string>
+    <string name="agenda_due">Toca: %1$s</string>
+    <string name="agenda_no_schedule">Sin pauta de cura</string>
+    <string name="reminder_title">Recordatorio diario</string>
+    <string name="reminder_desc">Un aviso a las 8:00 si hay curas para hoy o atrasadas, sin nombres de pacientes.</string>
+    <string name="reminder_channel">Recordatorio de curas</string>
+    <string name="reminder_denied">Activa las notificaciones de Mis Curas en los ajustes del teléfono.</string>
 </resources>

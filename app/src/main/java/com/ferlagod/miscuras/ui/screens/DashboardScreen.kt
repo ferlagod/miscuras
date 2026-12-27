@@ -96,6 +96,7 @@ fun DashboardScreen(
     onQuickEvaluationClick: () -> Unit,
     onPatientClick: (Long) -> Unit,
     onNavigateToWoundEval: () -> Unit,
+    onNavigateToAgenda: () -> Unit = {},
     onNavigateToSync: () -> Unit = {},
     onNavigateToCatalog: () -> Unit = {},
     onNavigateToResvech: () -> Unit = {},
@@ -308,6 +309,37 @@ fun DashboardScreen(
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f)
                         )
+                    }
+                }
+            }
+
+            // === Agenda: lo primero que se necesita al empezar el turno ===
+            if (cureStatus.isNotEmpty()) {
+                val agenda by patientViewModel.agenda.collectAsState()
+                val sections = remember(agenda, now) { agenda.groupingBy { it.section(now) }.eachCount() }
+                val overdue = sections[com.ferlagod.miscuras.data.models.AgendaSection.OVERDUE] ?: 0
+                val today = sections[com.ferlagod.miscuras.data.models.AgendaSection.TODAY] ?: 0
+                val urgent = overdue > 0
+                Card(
+                    onClick = onNavigateToAgenda,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (urgent) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = if (urgent) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface
+                    )
+                ) {
+                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.EventNote, contentDescription = null)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.agenda_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (overdue + today > 0) stringResource(R.string.agenda_card_pending, overdue, today) else stringResource(R.string.agenda_card_clear),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null)
                     }
                 }
             }

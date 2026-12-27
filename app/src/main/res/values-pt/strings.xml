@@ -724,4 +724,21 @@
     <string name="sync_err_passphrase">A palavra-passe de cifra não está correta.</string>
     <string name="sync_err_vault">A pasta do servidor usa agora outra palavra-passe de cifra. Desligue este dispositivo e volte a ligá-lo.</string>
     <string name="sync_err_unknown">Não foi possível sincronizar.</string>
+    <string name="agenda_title">Agenda de tratamentos</string>
+    <string name="agenda_overdue">Atrasados</string>
+    <string name="agenda_today">Hoje</string>
+    <string name="agenda_upcoming">Próximos dias</string>
+    <string name="agenda_unevaluated">Por avaliar</string>
+    <string name="agenda_card_pending">%1$d atrasados · %2$d para hoje</string>
+    <string name="agenda_card_clear">Sem tratamentos pendentes hoje</string>
+    <string name="agenda_sort_urgency">Por urgência</string>
+    <string name="agenda_sort_room">Por quarto</string>
+    <string name="agenda_empty">Não há feridas ativas.</string>
+    <string name="agenda_no_room">Sem quarto</string>
+    <string name="agenda_due">Previsto: %1$s</string>
+    <string name="agenda_no_schedule">Sem frequência definida</string>
+    <string name="reminder_title">Lembrete diário</string>
+    <string name="reminder_desc">Um aviso às 8:00 se houver tratamentos para hoje ou atrasados, sem nomes de pacientes.</string>
+    <string name="reminder_channel">Lembrete de tratamentos</string>
+    <string name="reminder_denied">Ative as notificações do Mis Curas nas definições do telefone.</string>
 </resources>
