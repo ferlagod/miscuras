@@ -600,4 +600,7 @@
     <string name="ai_offline_title">Não foi possível contactar o assistente. Explicação básica sem ligação:</string>
     <string name="ai_offline_format">Leito: %1$s. Exsudado: %2$s. Com esta avaliação recomenda-se %3$s para manter um ambiente húmido controlado e proteger a pele perilesional. Reavalie a ferida em cada tratamento.</string>
     <string name="ai_retry_button">Tentar novamente</string>
+    <string name="alerts_critical_title">Alertas críticos</string>
+    <string name="alerts_warning_title">Precauções</string>
+    <string name="alerts_info_title">Informação</string>
 </resources>

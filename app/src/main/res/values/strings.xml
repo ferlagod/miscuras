@@ -600,4 +600,7 @@
     <string name="ai_offline_title">No se pudo contactar con el asistente. Explicación básica sin conexión:</string>
     <string name="ai_offline_format">Lecho: %1$s. Exudado: %2$s. Con esta valoración se recomienda %3$s para mantener un ambiente húmedo controlado y proteger la piel perilesional. Revalore la herida en cada cura.</string>
     <string name="ai_retry_button">Reintentar</string>
+    <string name="alerts_critical_title">Alertas críticas</string>
+    <string name="alerts_warning_title">Precauciones</string>
+    <string name="alerts_info_title">Información</string>
 </resources>

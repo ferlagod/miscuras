@@ -600,4 +600,7 @@
     <string name="ai_offline_title">The assistant could not be reached. Basic offline explanation:</string>
     <string name="ai_offline_format">Bed: %1$s. Exudate: %2$s. With this assessment, %3$s is recommended to keep a controlled moist environment and protect the periwound skin. Reassess the wound at every dressing change.</string>
     <string name="ai_retry_button">Try again</string>
+    <string name="alerts_critical_title">Critical alerts</string>
+    <string name="alerts_warning_title">Precautions</string>
+    <string name="alerts_info_title">Information</string>
 </resources>

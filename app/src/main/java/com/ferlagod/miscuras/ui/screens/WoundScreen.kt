@@ -3292,45 +3292,72 @@ private fun GermSelectorCard(
 // ============================================================
 // COMPONENTE — AI Response Card
 // ============================================================
+/** Alertas agrupadas por gravedad: las informativas van plegadas para no tapar las críticas. */
 @Composable
 private fun SafetyAlertsCard(alerts: List<com.ferlagod.miscuras.domain.rules.SafetyAlert>) {
+    val groups = alerts.distinct().groupBy { it.severity }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.ferlagod.miscuras.domain.rules.AlertSeverity.entries.forEach { severity ->
+            groups[severity]?.let { AlertGroupCard(severity, it) }
+        }
+    }
+}
+
+@Composable
+private fun AlertGroupCard(
+    severity: com.ferlagod.miscuras.domain.rules.AlertSeverity,
+    alerts: List<com.ferlagod.miscuras.domain.rules.SafetyAlert>
+) {
+    val context = LocalContext.current
+    val collapsible = severity == com.ferlagod.miscuras.domain.rules.AlertSeverity.INFO
+    var expanded by rememberSaveable(severity) { mutableStateOf(!collapsible) }
+    val scheme = MaterialTheme.colorScheme
+    val (container, content, titleRes) = when (severity) {
+        com.ferlagod.miscuras.domain.rules.AlertSeverity.CRITICAL -> Triple(scheme.errorContainer, scheme.onErrorContainer, R.string.alerts_critical_title)
+        com.ferlagod.miscuras.domain.rules.AlertSeverity.WARNING -> Triple(scheme.tertiaryContainer, scheme.onTertiaryContainer, R.string.alerts_warning_title)
+        com.ferlagod.miscuras.domain.rules.AlertSeverity.INFO -> Triple(scheme.surfaceVariant, scheme.onSurfaceVariant, R.string.alerts_info_title)
+    }
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = content)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (collapsible) Modifier.clickable { expanded = !expanded } else Modifier)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = if (collapsible) Icons.Rounded.Info else Icons.Rounded.Warning,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "${stringResource(titleRes)} (${alerts.size})",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            if (collapsible) {
                 Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Rounded.Warning,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.safety_alerts_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.error
+                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.cd_expand_collapse)
                 )
             }
-            alerts.forEach { alert ->
-                Row(modifier = Modifier.padding(top = 4.dp)) {
-                    Text(
-                        text = "•",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(end = 8.dp)
-                    )
-                    Text(
-                        text = alert.text(LocalContext.current),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
+        }
+        if (expanded) {
+            Column(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                alerts.forEach { alert ->
+                    Row {
+                        Text(text = "•", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 8.dp))
+                        Text(text = alert.text(context), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }
