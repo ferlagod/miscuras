@@ -122,47 +122,26 @@ fun PatientDetailScreen(
             }
         }
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
+        var showEditSheet by remember { mutableStateOf(false) }
+        val activeWounds = wounds.filter { !it.isDischarged }
+        val dischargedWounds = wounds.filter { it.isDischarged }
+
+        // La cabecera se desplaza con la lista: en horizontal ocupaba casi toda la pantalla
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp)
         ) {
-            // === Patient Info Header Card ===
-            var showEditSheet by remember { mutableStateOf(false) }
             if (patient != null) {
-                PatientInfoHeader(
-                    patient = patient,
-                    woundCount = wounds.size,
-                    onEditClick = { showEditSheet = true }
-                )
-                if (showEditSheet) {
-                    EditPatientBottomSheet(
-                        patient = patient,
-                        onDismiss = { showEditSheet = false },
-                        onSave = { updatedPatient -> 
-                            patientViewModel.updatePatientDetails(updatedPatient)
-                            showEditSheet = false
-                        }
-                    )
+                item(key = "header") {
+                    PatientInfoHeader(patient = patient, woundCount = wounds.size, onEditClick = { showEditSheet = true })
                 }
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            val activeWounds = wounds.filter { !it.isDischarged }
-            val dischargedWounds = wounds.filter { it.isDischarged }
-            
-            if (activeWounds.isEmpty() && dischargedWounds.isEmpty()) {
-                // === Empty State ===
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+            if (wounds.isEmpty()) {
+                item(key = "empty") {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 32.dp)
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 32.dp)
                     ) {
                         com.ferlagod.miscuras.ui.components.EmptyStateIllustration(icon = Icons.Rounded.Healing)
                         Spacer(modifier = Modifier.height(16.dp))
@@ -195,54 +174,57 @@ fun PatientDetailScreen(
                         }
                     }
                 }
-            } else {
-                // === Wound List with staggered animations ===
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
-                ) {
-                    if (activeWounds.isNotEmpty()) {
-                        item {
-                            Text(
-                                text = stringResource(R.string.wounds_active_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
-                        }
-                        itemsIndexed(activeWounds, key = { _, w -> "active_${w.id}" }) { index, wound ->
-                            WoundAnimatedItem(
-                                cureStatus = cureByWound[wound.id],
-                                now = now,
-                                wound = wound,
-                                index = index,
-                                onWoundClick = onWoundClick,
-                                onDeleteClick = { woundToDelete = wound }
-                            )
-                        }
-                    }
-                    if (dischargedWounds.isNotEmpty()) {
-                        item {
-                            Text(
-                                text = stringResource(R.string.wounds_discharged_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
-                            )
-                        }
-                        itemsIndexed(dischargedWounds, key = { _, w -> "discharged_${w.id}" }) { index, wound ->
-                            WoundAnimatedItem(
-                                wound = wound,
-                                index = index,
-                                onWoundClick = onWoundClick,
-                                isDischarged = true,
-                                onDeleteClick = { woundToDelete = wound }
-                            )
-                        }
-                    }
+            }
+            if (activeWounds.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.wounds_active_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                }
+                itemsIndexed(activeWounds, key = { _, w -> "active_${w.id}" }) { index, wound ->
+                    WoundAnimatedItem(
+                        cureStatus = cureByWound[wound.id],
+                        now = now,
+                        wound = wound,
+                        index = index,
+                        onWoundClick = onWoundClick,
+                        onDeleteClick = { woundToDelete = wound }
+                    )
                 }
             }
+            if (dischargedWounds.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.wounds_discharged_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
+                    )
+                }
+                itemsIndexed(dischargedWounds, key = { _, w -> "discharged_${w.id}" }) { index, wound ->
+                    WoundAnimatedItem(
+                        wound = wound,
+                        index = index,
+                        onWoundClick = onWoundClick,
+                        isDischarged = true,
+                        onDeleteClick = { woundToDelete = wound }
+                    )
+                }
+            }
+        }
+
+        if (showEditSheet && patient != null) {
+            EditPatientBottomSheet(
+                patient = patient,
+                onDismiss = { showEditSheet = false },
+                onSave = { updatedPatient ->
+                    patientViewModel.updatePatientDetails(updatedPatient)
+                    showEditSheet = false
+                }
+            )
         }
     }
 
@@ -316,8 +298,7 @@ private fun PatientInfoHeader(
 
     Card(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
@@ -525,14 +506,7 @@ private fun WoundCard(
                 }
             }
             if (onDeleteClick != null) {
-                IconButton(onClick = onDeleteClick) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = stringResource(R.string.cd_delete_wound),
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                com.ferlagod.miscuras.ui.components.DeleteMenu(stringResource(R.string.cd_delete_wound), onDeleteClick)
             } else {
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
@@ -729,6 +703,8 @@ private fun EditPatientBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var photoUri by remember { mutableStateOf(patient.photoUri) }
+    var name by remember { mutableStateOf(patient.anonymizedName) }
+    var room by remember { mutableStateOf(patient.roomNumber) }
     var allergies by remember { mutableStateOf(patient.allergies ?: "") }
     var medication by remember { mutableStateOf(patient.medication ?: "") }
     var medicalHistory by remember { mutableStateOf(patient.medicalHistory ?: "") }
@@ -817,12 +793,29 @@ private fun EditPatientBottomSheet(
             
             item {
                 OutlinedTextField(
-                    value = allergies,
-                    onValueChange = { allergies = it },
-                    label = { Text(stringResource(R.string.patient_allergies_hint)) },
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.name_initials_label)) },
+                    singleLine = true,
+                    isError = name.isBlank(),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 )
+            }
+
+            item {
+                OutlinedTextField(
+                    value = room,
+                    onValueChange = { room = it },
+                    label = { Text(stringResource(R.string.room_bed_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+
+            item {
+                com.ferlagod.miscuras.ui.components.AllergyField(allergies, { allergies = it })
             }
             
             item {
@@ -852,12 +845,15 @@ private fun EditPatientBottomSheet(
                 Button(
                     onClick = {
                         onSave(patient.copy(
+                            anonymizedName = name.trim(),
+                            roomNumber = room.trim(),
                             photoUri = photoUri,
                             allergies = allergies.ifBlank { null },
                             medication = medication.ifBlank { null },
                             medicalHistory = medicalHistory.ifBlank { null }
                         ))
                     },
+                    enabled = name.isNotBlank(),
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     shape = RoundedCornerShape(16.dp)
                 ) {

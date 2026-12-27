@@ -55,5 +55,7 @@ data class WoundEntity(
     val name: String, // ej. "Talón Izquierdo"
     val isDischarged: Boolean = false,
     val dischargedAt: Long? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** Identificador común a todos los dispositivos sincronizados (null en registros antiguos hasta la primera sincronización). */
+    val uuid: String? = java.util.UUID.randomUUID().toString()
 )

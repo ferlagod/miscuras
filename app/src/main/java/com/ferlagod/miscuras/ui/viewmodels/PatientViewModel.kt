@@ -52,7 +52,15 @@ class PatientViewModel(private val patientDao: PatientDao) : ViewModel() {
     private val _currentWound = MutableStateFlow<WoundEntity?>(null)
     val currentWound: StateFlow<WoundEntity?> = _currentWound.asStateFlow()
 
+    private val _agenda = MutableStateFlow<List<com.ferlagod.miscuras.data.models.AgendaItem>>(emptyList())
+    val agenda: StateFlow<List<com.ferlagod.miscuras.data.models.AgendaItem>> = _agenda.asStateFlow()
+
     init {
+        viewModelScope.launch(Dispatchers.IO) {
+            patientDao.getAgenda()
+                .catch { e -> e.printStackTrace() }
+                .collect { _agenda.value = it }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             patientDao.getActiveWoundCureStatus()
                 .catch { e -> e.printStackTrace() }
@@ -105,9 +113,9 @@ class PatientViewModel(private val patientDao: PatientDao) : ViewModel() {
         }
     }
 
-    fun addPatient(name: String, room: String) {
+    fun addPatient(name: String, room: String, allergies: String = "") {
         viewModelScope.launch(Dispatchers.IO) {
-            patientDao.insertPatient(PatientEntity(anonymizedName = name, roomNumber = room))
+            patientDao.insertPatient(PatientEntity(anonymizedName = name, roomNumber = room, allergies = allergies.ifBlank { null }))
         }
     }
 

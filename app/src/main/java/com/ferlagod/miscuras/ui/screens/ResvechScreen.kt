@@ -219,6 +219,7 @@ fun ResvechScreen(
                         enabled = isComplete,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .navigationBarsPadding()
                             .padding(16.dp)
                             .height(52.dp),
                         shape = RoundedCornerShape(16.dp)

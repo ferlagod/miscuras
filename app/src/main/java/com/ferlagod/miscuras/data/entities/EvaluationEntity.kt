@@ -104,5 +104,14 @@ data class EvaluationEntity(
 
     // Escalas asociadas a esta evaluación (null si no se valoraron)
     val bradenScore: Int? = null,
-    val resvechScore: Int? = null
+    val resvechScore: Int? = null,
+
+    // Localización con apósitos anatómicos: "Talón", "Sacro" o "Ninguno" (null en evaluaciones antiguas)
+    val specialLocation: String? = null,
+
+    // Observaciones libres del profesional. Nunca se envían a la IA.
+    val notes: String? = null,
+
+    /** Identificador común a todos los dispositivos sincronizados (null en registros antiguos hasta la primera sincronización). */
+    val uuid: String? = java.util.UUID.randomUUID().toString()
 )

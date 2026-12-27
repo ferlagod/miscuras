@@ -17,7 +17,9 @@
  */
 package com.ferlagod.miscuras.domain.rules
 
+import com.ferlagod.miscuras.R
 import com.ferlagod.miscuras.data.entities.ApositoEntity
+import com.ferlagod.miscuras.ui.ClinicalTermMapper
 import com.ferlagod.miscuras.ui.WizardState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,7 +58,7 @@ class RulesEngineTest {
         val state = WizardState(selectedEtiology = "Úlcera Venosa", selectedLecho = "Granulación", selectedExudado = "Bajo")
         val fams = engine.applyEtiologyOverrides("Malla Silicona", state.selectedEtiology, state)
         assertTrue(families(fams).contains("Compresión Bicomponente"))
-        assertTrue(engine.generatePostRecommendationAlerts(state, fams).any { it.contains("ITB") })
+        assertTrue(engine.generatePostRecommendationAlerts(state, fams).any { it.textRes == R.string.sa_compression })
     }
 
     @Test
@@ -123,7 +125,7 @@ class RulesEngineTest {
 
         val iodine = engine.filterProductsByPatientSafety(all, WizardState(selectedInfeccion = true, patientAllergies = "Povidona yodada"))
         assertFalse(iodine.productos.contains(iodosorb))
-        assertTrue(iodine.alerts.any { it.contains("yodo") })
+        assertTrue(iodine.alerts.any { ResArg(R.string.reason_iodine) in it.args })
 
         val plata = engine.filterProductsByPatientSafety(all, WizardState(selectedInfeccion = true, patientAllergies = "plata"))
         assertEquals(listOf(iodosorb, sorbact), plata.productos)
@@ -134,9 +136,79 @@ class RulesEngineTest {
     }
 
     @Test
+    fun silverAllergy_removesSilverFamiliesFromRecommendation() {
+        val all = listOf(
+            product("Atrauman Ag", "Malla Plata"), product("Aquacel Ag Foam", "Plata"),
+            product("Cutimed Sorbact", "Malla DACC")
+        )
+        val safe = engine.filterProductsByPatientSafety(all, WizardState(selectedInfeccion = true, patientAllergies = "Plata")).productos
+        assertEquals("Malla DACC", engine.removeUnsafeFamilies("Malla Plata / Plata / Malla DACC", all, safe))
+        // Sin alternativas seguras queda la limpieza, nunca la familia excluida
+        assertEquals("Limpieza de heridas", engine.removeUnsafeFamilies("Plata", all, safe))
+    }
+
+    @Test
     fun thyroidHistory_excludesIodine() {
         val iodosorb = product("Iodosorb Pomada", "Cadexómero Yodado")
         val r = engine.filterProductsByPatientSafety(listOf(iodosorb), WizardState(selectedInfeccion = true, patientHistory = "Hipotiroidismo, Levotiroxina"))
         assertTrue(r.productos.isEmpty())
+    }
+
+    @Test
+    fun storedFamilies_areSplitWithOldAndNewSeparators() {
+        val expected = listOf("Plata", "Carbón y plata", "TPN")
+        assertEquals(expected, ClinicalTermMapper.splitFamilies("Plata y Carbón y plata y TPN"))
+        assertEquals(expected, ClinicalTermMapper.splitFamilies("Plata, Carbón y plata, TPN"))
+    }
+
+    @Test
+    fun underminedEdges_countAsCavity() {
+        val state = WizardState(selectedLecho = "Granulación", selectedExudado = "Moderado", selectedBordes = "Socavados")
+        assertTrue(RulesEngine.isCavitated(state))
+        assertTrue(RulesEngine().applyEtiologyOverrides("Espuma Poliuretano", "UPP", state).contains("Hidrofibra"))
+    }
+
+    @Test
+    fun maceratedSkin_addsSkinProtection() {
+        val state = WizardState(selectedLecho = "Granulación", selectedExudado = "Alto", selectedPerilesional = "Macerada")
+        val engine = RulesEngine()
+        assertTrue(engine.applyEtiologyOverrides("Espuma Poliuretano", "UPP", state).contains("Protector Cutaneo"))
+        assertTrue(engine.generateSafetyAlerts(state).any { it.textRes == R.string.sa_macerated })
+    }
+
+    @Test
+    fun npwtOnInfectedWound_warns() {
+        val engine = RulesEngine()
+        val infected = WizardState(selectedLecho = "Granulación", selectedExudado = "Alto", selectedInfeccion = true)
+        assertTrue(engine.generatePostRecommendationAlerts(infected, "Plata / TPN").any { it.textRes == R.string.sa_npwt_infected })
+        assertFalse(engine.generatePostRecommendationAlerts(infected.copy(selectedInfeccion = false), "TPN").any { it.textRes == R.string.sa_npwt_infected })
+    }
+
+    @Test
+    fun prioritizeFamilies_followsDominantProblem_andKeepsAll() {
+        val engine = RulesEngine()
+        val families = listOf("Limpieza de heridas", "Espuma Poliuretano", "Hidrofibra", "Plata")
+        val infected = WizardState(selectedLecho = "Granulación", selectedExudado = "Alto", selectedInfeccion = true)
+        val result = engine.prioritizeFamilies(families, infected)
+        assertEquals("Plata", result.first().family)
+        assertEquals("Limpieza de heridas", result.last().family)
+        assertEquals(families.toSet(), result.map { it.family }.toSet())
+        assertEquals("Espuma Poliuretano", engine.prioritizeFamilies(families, infected.copy(selectedInfeccion = false)).first().family)
+    }
+
+    @Test
+    fun allergens_areRecognisedInThreeLanguages_withoutFalsePositives() {
+        assertEquals(setOf(Allergen.SILVER), Allergen.findIn("Plata"))
+        assertEquals(setOf(Allergen.SILVER), Allergen.findIn("prata"))
+        assertEquals(setOf(Allergen.NEOMYCIN, Allergen.IODINE), Allergen.findIn("Neomycin, iodine"))
+        assertEquals(setOf(Allergen.HONEY), Allergen.findIn("Mel"))
+        assertTrue(Allergen.findIn("Plátano, melocotón, caramelo, paracetamol").isEmpty())
+    }
+
+    @Test
+    fun allergenToggle_keepsOtherAllergies() {
+        val added = Allergen.toggle("Paracetamol", Allergen.LATEX, "Látex")
+        assertEquals("Paracetamol, Látex", added)
+        assertEquals("Paracetamol", Allergen.toggle(added, Allergen.LATEX, "Látex"))
     }
 }

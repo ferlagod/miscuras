@@ -181,15 +181,22 @@
                 técnicos (como la dirección IP) estrictamente por motivos de seguridad y prevención de spam. El uso de
                 esta función está sujeto a la política de privacidad de Formspree.</li>
             <li><strong>Asistente Educativo IA:</strong> La aplicación incorpora una función opcional de asistencia
-                teórica interactiva que se conecta con la API de Google Gemini. Al solicitar una aclaración, el sistema
-                envía únicamente datos técnicos genéricos y despersonalizados extraídos de la base de datos local (fase
-                del lecho de la herida, estado del exudado y directriz teórica de curas). Bajo ninguna circunstancia se
-                capturan, transmiten o almacenan nombres, datos de salud, historias clínicas ni imágenes reales de
-                pacientes. La consulta viaja de forma cifrada y segura hacia los servicios de Google AI.</li>
+                teórica que se conecta con la API de Google Gemini. Solo se activa cuando el profesional pulsa
+                «Generar explicación»; nunca de forma automática. En ese momento se envían los datos clínicos de la
+                valoración: etiología, estado del lecho, exudado, bordes y piel perilesional, infección y germen,
+                nivel de dolor, medidas, presencia de cavitación, localización especial (talón o sacro) y familias de
+                apósitos recomendadas. No se envían el nombre, la habitación, las alergias, la medicación, los
+                antecedentes, las notas ni las fotografías del paciente. La consulta viaja de forma cifrada y segura hacia los servicios de Google AI.</li>
+            <li><strong>Sincronización opcional (Nextcloud o WebDAV):</strong> Desactivada por defecto. Si el profesional la
+                configura, los pacientes, heridas, evaluaciones, notas y fotografías se guardan también en el servidor que él
+                mismo elige, para usarlos en varios dispositivos. Los datos se cifran en el dispositivo (AES-256-GCM) con una
+                contraseña que solo conoce el profesional y viajan por HTTPS: ni el servidor ni el desarrollador pueden
+                leerlos. El desarrollador no opera ningún servidor. El profesional debe asegurarse de que su centro permite
+                guardar datos de salud en ese servidor.</li>
             <li><strong>Privacidad del paciente e Historial evolutivo:</strong> El código de la aplicación ha sido diseñado priorizando la seguridad y la confidencialidad. 
                 Toda la información introducida, incluyendo perfiles de pacientes, características de las evaluaciones, productos seleccionados y fotografías clínicas, 
                 se guarda y persiste de forma estrictamente local en una base de datos interna del dispositivo del profesional (SQLite/Room). 
-                Estos datos sensibles jamás abandonan el dispositivo, no se sincronizan con la nube ni se comparten con terceros. 
+                Estos datos no se comparten con terceros. Solo salen del dispositivo si el profesional lo decide: al activar la sincronización con su propio servidor (cifrados), al pedir la explicación del Asistente Educativo (con los datos indicados arriba), al compartir un informe o al exportar una copia de seguridad. 
                 El profesional sanitario es el único responsable de aplicar medidas de seguridad físicas y lógicas en su propio dispositivo para proteger dicha información.</li>
         </ul>
 
@@ -205,6 +212,7 @@
                 <ul>
                     <li>Renderizar determinados recursos gráficos de la interfaz.</li>
                     <li>La transmisión unidireccional del formulario de sugerencias (Formspree).</li>
+                    <li>La sincronización con el servidor Nextcloud o WebDAV que configure el profesional, si la activa.</li>
                     <li>La comunicación directa y cifrada con la API de Google Gemini para la generación de las
                         explicaciones de texto del Asistente Educativo.</li>
                 </ul>

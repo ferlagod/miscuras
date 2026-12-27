@@ -50,7 +50,11 @@ fun rememberCurrentTimeMillis(): State<Long> = produceState(System.currentTimeMi
 
 /** Tiempo relativo localizado por el sistema ("hace 3 horas", "in 5 hours"...). */
 fun relativeTime(time: Long, now: Long): String =
-    DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+    DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString().let { text ->
+        // Va detrás de otro texto («Próxima cura dentro de 23 h»); en inglés los meses conservan la mayúscula
+        val month = java.util.Locale.getDefault().language == "en" && !Regex("^(In|Yesterday|Tomorrow)\\b").containsMatchIn(text)
+        if (month) text else text.replaceFirstChar { it.lowercase() }
+    }
 
 /** Etiqueta compacta con icono para estados (cura vencida, próxima cura...). */
 @Composable

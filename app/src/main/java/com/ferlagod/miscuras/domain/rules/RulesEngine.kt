@@ -17,6 +17,7 @@
  */
 package com.ferlagod.miscuras.domain.rules
 
+import com.ferlagod.miscuras.R
 import com.ferlagod.miscuras.data.entities.ApositoEntity
 import com.ferlagod.miscuras.ui.WizardState
 import java.text.Normalizer
@@ -26,8 +27,11 @@ import java.text.Normalizer
  */
 data class SafetyFilterResult(
     val productos: List<ApositoEntity>,
-    val alerts: List<String>
+    val alerts: List<SafetyAlert>
 )
+
+/** Familia recomendada con el motivo principal por el que se indica en esta herida. */
+data class FamilyReason(val family: String, @androidx.annotation.StringRes val reasonRes: Int)
 
 /**
  * Motor de reglas clínicas desacoplado del ViewModel.
@@ -38,6 +42,10 @@ class RulesEngine {
 
     companion object {
         private val SILVER_FAMILIES = setOf("Plata", "Malla Plata", "Carbón y plata")
+        private val ANTIMICROBIAL_FAMILIES = SILVER_FAMILIES + setOf("Cadexómero Yodado", "Malla DACC", "Alginogel", "Miel Médica")
+        private val DEBRIDING_FAMILIES = setOf("Desbridante Enzimatico", "Desbridamiento Mecanico", "Hidrogel", "Alginogel", "Miel Médica")
+        private val ABSORBENT_FAMILIES = setOf("Superabsorbente", "Hidrofibra", "Alginato", "Espuma Poliuretano")
+        private val LOW_ADHERENCE_FAMILIES = setOf("Malla Silicona", "Hidrocoloide", "Espuma Poliuretano", "Colágeno")
         private val SILVER_NAME_REGEX = Regex("\\bS?Ag\\b")
 
         /** Normaliza a minúsculas y sin tildes para comparaciones robustas. */
@@ -45,11 +53,15 @@ class RulesEngine {
             Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
                 .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
 
-        /** Herida cavitada: marcada explícitamente o con profundidad numérica > 0. */
+        /** Herida cavitada: marcada explícitamente, con bordes socavados o con profundidad > 0. */
         fun isCavitated(state: WizardState): Boolean {
             val depth = state.woundDepth.replace(",", ".").trim().toFloatOrNull()
-            return state.hasCavitation || (depth != null && depth > 0f)
+            return state.hasCavitation || state.selectedBordes == "Socavados" || (depth != null && depth > 0f)
         }
+
+        /** Maceración en los bordes o en la piel perilesional: hay que proteger la piel. */
+        fun isMacerated(state: WizardState): Boolean =
+            state.selectedBordes == "Macerados" || state.selectedPerilesional == "Macerada"
 
         /** Antibióticos tópicos (y combinaciones con antibiótico) detectados por su ficha. */
         fun isTopicalAntibiotic(p: ApositoEntity): Boolean {
@@ -64,6 +76,18 @@ class RulesEngine {
                 d.contains("argentic") || d.contains("plata")
         }
 
+        /** Productos que se pegan a la piel. Los hidrocoloides son autoadhesivos por naturaleza. */
+        internal fun isAdhesive(p: ApositoEntity): Boolean {
+            if (p.familiaGenerica == "Hidrocoloide") return true
+            if (p.familiaGenerica == "Protector Cutaneo") return false // la ficha habla del daño por adhesivos
+            val text = normalize("${p.nombreComercial} ${p.descripcion}")
+                .replace(Regex("\\b(no|non|sin|sin bordes)[ -]adhesiv\\w*"), "")
+            return text.contains("adhesi")
+        }
+
+        internal fun containsSilicone(p: ApositoEntity): Boolean =
+            Regex("silicon|safetac|mepilex|mepitel").containsMatchIn(normalize("${p.nombreComercial} ${p.descripcion}"))
+
         private fun isDressingFiller(p: ApositoEntity): Boolean {
             val d = normalize(p.dimensiones)
             val n = normalize(p.nombreComercial)
@@ -74,59 +98,74 @@ class RulesEngine {
     /**
      * Genera la lista de alertas de seguridad basadas en el estado clínico de la herida.
      */
-    fun generateSafetyAlerts(state: WizardState): List<String> {
-        val alerts = mutableListOf<String>()
+    fun generateSafetyAlerts(state: WizardState): List<SafetyAlert> {
+        val alerts = mutableListOf<SafetyAlert>()
 
         if (state.selectedEtiology == "Úlcera Arterial") {
-            alerts.add("Alerta Crítica: En úlceras arteriales el desbridamiento y la terapia compresiva están contraindicados sin valoración vascular previa (ITB). Se han excluido de la recomendación el desbridamiento, la TPN, la compresión y los hidrocoloides oclusivos.")
+            alerts.add(SafetyAlert(AlertSeverity.CRITICAL, R.string.sa_arterial))
         }
         if (state.selectedEtiology == "Úlcera Venosa") {
-            alerts.add("Aviso: En úlceras venosas la compresión es el pilar del tratamiento, pero solo tras medir el índice tobillo-brazo (ITB): compresión completa con ITB ≥ 0,8; reducida (p. ej. sistemas «Lite») con ITB 0,6-0,8; contraindicada con ITB < 0,6 o ante sospecha de componente arterial.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_venous))
         }
         if (state.selectedEtiology == "Pie Diabético") {
-            alerts.add("Aviso: En pie diabético, la descarga eficaz de la presión y el control glucémico son esenciales. Se evitan los hidrocoloides oclusivos (pueden enmascarar una infección) y debe descartarse isquemia antes de desbridar.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_diabetic))
         }
 
         if (state.selectedInfeccion) {
-            alerts.add("Precaución: Evitar apósitos oclusivos como hidrocoloides. Priorizar apósitos de plata, DACC o cadexómero yodado.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_infection))
         }
 
         if (state.selectedLecho == "Necrosis") {
-            alerts.add("Recordatorio: No aplicar desbridamiento enzimático (colagenasa) junto con apósitos de plata ni yodo porque inactivan la enzima. La TPN no debe aplicarse sobre escara necrótica sin desbridar.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_necrosis))
             if (state.selectedExudado == "Nulo") {
-                alerts.add("Alerta: Ante necrosis seca con sospecha de isquemia, evite el desbridamiento y valore derivación a especialista/cirugía vascular.")
+                alerts.add(SafetyAlert(AlertSeverity.CRITICAL, R.string.sa_dry_necrosis))
             }
         }
 
         if (state.selectedExudado == "Alto") {
-            alerts.add("Aviso: Ante exudado alto, vigilar maceración en bordes. Considerar películas barrera no irritantes.")
+            alerts.add(SafetyAlert(AlertSeverity.INFO, R.string.sa_high_exudate))
         }
 
         if (state.painLevel >= 4f) {
-            alerts.add("Aviso: Dolor significativo (${state.painLevel.toInt()}/10). Priorizar apósitos atraumáticos (bordes de silicona suave, hidrogeles) y evitar gasas adherentes.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_pain, listOf(state.painLevel.toInt().toString())))
         }
 
         if (isCavitated(state)) {
-            alerts.add("Aviso: Herida cavitada o con profundidad. Rellene el espacio muerto (cintas de alginato/hidrofibra si hay exudado; hidrogel si el lecho está seco) antes de aplicar el apósito secundario.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_cavity))
+        }
+
+        if (isMacerated(state)) {
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_macerated))
+        }
+        when (state.selectedPerilesional) {
+            "Eccematosa" -> alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_eczema))
+            "Eritematosa" -> alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_erythema))
+        }
+        if (state.selectedBordes == "Hiperqueratósicos" || state.selectedBordes == "Epibólicos (enrollados)") {
+            alerts.add(SafetyAlert(AlertSeverity.INFO, R.string.sa_stalled_edges))
         }
 
         return alerts
     }
 
-    fun generatePostRecommendationAlerts(state: WizardState, recommendedFamilies: String): List<String> {
-        val alerts = mutableListOf<String>()
+    fun generatePostRecommendationAlerts(state: WizardState, recommendedFamilies: String): List<SafetyAlert> {
+        val alerts = mutableListOf<SafetyAlert>()
         val families = recommendedFamilies.split("/").map { it.trim() }
 
         if ((families.contains("Alginato") || families.contains("Hidrofibra")) && (state.selectedExudado == "Nulo" || state.selectedExudado == "Bajo")) {
-            alerts.add("Precaución: El uso de alginatos o hidrofibras en heridas con escaso exudado puede desecar el lecho y adherirse al tejido. Considere usar apósitos pre-hidratados o mallas de contacto.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_alginate_dry))
         }
 
         if (families.contains("Cadexómero Yodado") && state.selectedExudado == "Nulo") {
-            alerts.add("Precaución: El Cadexómero Yodado requiere humedad para activarse. Al tener exudado nulo, requiere combinarse con hidrogel o suero para activarse en la herida seca.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_cadexomer_dry))
         }
 
         if (families.contains("Compresión Bicomponente")) {
-            alerts.add("Precaución: Compresión incluida en la recomendación. No aplicar sin un ITB documentado en rango seguro.")
+            alerts.add(SafetyAlert(AlertSeverity.CRITICAL, R.string.sa_compression))
+        }
+
+        if (families.contains("TPN") && state.selectedInfeccion) {
+            alerts.add(SafetyAlert(AlertSeverity.CRITICAL, R.string.sa_npwt_infected))
         }
 
         return alerts
@@ -207,6 +246,9 @@ class RulesEngine {
             }
         }
 
+        // Bordes o piel macerados: añadir protección cutánea
+        if (isMacerated(state)) families.add("Protector Cutaneo")
+
         // Cadexómero Yodado en lecho seco necesita hidratación
         if (families.contains("Cadexómero Yodado") && (state.selectedExudado == "Nulo" || state.selectedExudado == "Bajo")) {
             families.add("Hidrogel")
@@ -225,22 +267,21 @@ class RulesEngine {
      * - Cadexómero yodado ante patología tiroidea.
      */
     fun filterProductsByPatientSafety(products: List<ApositoEntity>, state: WizardState): SafetyFilterResult {
-        val alerts = mutableListOf<String>()
+        val alerts = mutableListOf<SafetyAlert>()
         var result = products
 
         if (!state.selectedInfeccion) {
             val removed = result.filter { isTopicalAntibiotic(it) }
             if (removed.isNotEmpty()) {
                 result = result - removed.toSet()
-                alerts.add("Info: Se han omitido antibióticos tópicos (${removed.joinToString { it.nombreComercial }}) porque no hay signos de infección; su uso rutinario favorece resistencias.")
+                alerts.add(SafetyAlert(AlertSeverity.INFO, R.string.sa_antibiotics, listOf(removed.joinToString { it.nombreComercial })))
             }
         }
 
-        val allergies = normalize(state.patientAllergies)
         val history = normalize(state.patientHistory)
-        val excluded = linkedMapOf<String, MutableList<String>>()
+        val excluded = linkedMapOf<Int, MutableList<String>>()
 
-        fun exclude(reason: String, predicate: (ApositoEntity) -> Boolean) {
+        fun exclude(reason: Int, predicate: (ApositoEntity) -> Boolean) {
             val removed = result.filter(predicate)
             if (removed.isNotEmpty()) {
                 result = result - removed.toSet()
@@ -250,48 +291,80 @@ class RulesEngine {
 
         fun has(text: String, vararg keys: String) = keys.any { text.contains(it) }
 
-        if (allergies.isNotBlank()) {
-            if (has(allergies, "yod", "iod", "povidona", "betadin")) {
-                exclude("alergia al yodo") { it.familiaGenerica == "Cadexómero Yodado" || normalize(it.descripcion).contains("yodo") }
-            }
-            if (has(allergies, "plata", "silver", "argent")) {
-                exclude("alergia a la plata") { containsSilver(it) }
-            }
-            if (has(allergies, "sulf")) {
-                exclude("alergia a sulfamidas") { normalize(it.descripcion).contains("sulfadiazina") }
-            }
-            if (has(allergies, "neomicin", "aminogluc")) {
-                exclude("alergia a neomicina/aminoglucósidos") { normalize(it.descripcion).contains("neomicina") }
-            }
-            if (has(allergies, "fusid")) {
-                exclude("alergia al ácido fusídico") { normalize(it.descripcion).contains("fusid") }
-            }
-            if (has(allergies, "nitrofur", "furacin")) {
-                exclude("alergia a nitrofuranos") { normalize(it.descripcion).contains("nitrofura") }
-            }
-            if (has(allergies, "colagenasa")) {
-                exclude("alergia a la colagenasa") { normalize(it.descripcion).contains("colagenasa") || normalize(it.nombreComercial).contains("colagenasa") }
-            }
-            if (has(allergies, "miel", "abeja", "propoleo", "honey")) {
-                exclude("alergia a la miel/productos apícolas") { it.familiaGenerica == "Miel Médica" }
-            }
-            if (has(allergies, "polihexanida", "phmb", "prontosan")) {
-                exclude("alergia a polihexanida (PHMB)") { normalize(it.descripcion).contains("polihexanida") }
+        val found = Allergen.findIn(state.patientAllergies)
+        fun desc(p: ApositoEntity) = normalize(p.descripcion)
+        found.forEach { allergen ->
+            when (allergen) {
+                Allergen.IODINE -> exclude(R.string.reason_iodine) { it.familiaGenerica == "Cadexómero Yodado" || desc(it).contains("yodo") }
+                Allergen.SILVER -> exclude(R.string.reason_silver) { containsSilver(it) }
+                Allergen.SULFA -> exclude(R.string.reason_sulfa) { desc(it).contains("sulfadiazina") }
+                Allergen.NEOMYCIN -> exclude(R.string.reason_neomycin) { desc(it).contains("neomicina") }
+                Allergen.FUSIDIC -> exclude(R.string.reason_fusidic) { desc(it).contains("fusid") }
+                Allergen.NITROFURAN -> exclude(R.string.reason_nitrofuran) { desc(it).contains("nitrofura") }
+                Allergen.COLLAGENASE -> exclude(R.string.reason_collagenase) { desc(it).contains("colagenasa") || normalize(it.nombreComercial).contains("colagenasa") }
+                Allergen.HONEY -> exclude(R.string.reason_honey) { it.familiaGenerica == "Miel Médica" }
+                Allergen.PHMB -> exclude(R.string.reason_phmb) { desc(it).contains("polihexanida") }
+                Allergen.ADHESIVE -> exclude(R.string.reason_adhesive) { isAdhesive(it) }
+                Allergen.SILICONE -> exclude(R.string.reason_silicone) { containsSilicone(it) }
+                // El catálogo no indica qué productos llevan látex: solo se puede avisar
+                Allergen.LATEX -> alerts.add(SafetyAlert(AlertSeverity.CRITICAL, R.string.sa_latex))
             }
         }
 
         if (has(history, "tiroid", "tirox", "metimazol", "carbimazol", "graves", "hashimoto", "bocio")) {
-            exclude("patología tiroidea (yodo)") { it.familiaGenerica == "Cadexómero Yodado" }
+            exclude(R.string.reason_thyroid) { it.familiaGenerica == "Cadexómero Yodado" }
         }
 
         excluded.forEach { (reason, names) ->
-            alerts.add("Alerta de Alergia: Excluidos por $reason: ${names.distinct().joinToString()}.")
+            alerts.add(SafetyAlert(AlertSeverity.CRITICAL, R.string.sa_excluded, listOf(ResArg(reason), names.distinct().joinToString())))
         }
         if (state.patientAllergies.isNotBlank()) {
-            alerts.add("Recordatorio: Alergias registradas del paciente: «${state.patientAllergies.trim()}». Verifique la composición de cada producto antes de aplicarlo.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_allergy_reminder, listOf(state.patientAllergies.trim())))
         }
 
         return SafetyFilterResult(result, alerts)
+    }
+
+    /**
+     * Quita de la recomendación las familias cuyos productos se han excluido por completo por
+     * seguridad (p. ej. plata en un paciente alérgico): no basta con ocultar los productos, el
+     * nombre de la familia se muestra, se guarda en el historial y sale en el informe.
+     */
+    fun removeUnsafeFamilies(families: String, allProducts: List<ApositoEntity>, safeProducts: List<ApositoEntity>): String {
+        val withProducts = allProducts.map { it.familiaGenerica }.toSet()
+        val safe = safeProducts.map { it.familiaGenerica }.toSet()
+        return families.split("/").map { it.trim() }
+            .filter { it !in withProducts || it in safe }
+            .ifEmpty { listOf("Limpieza de heridas") }
+            .joinToString(" / ")
+    }
+
+    /**
+     * Ordena las familias según el problema dominante de la herida (infección, tejido no viable,
+     * cavidad, exudado...) y explica por qué se indica cada una. Solo ordena: no añade ni quita.
+     */
+    fun prioritizeFamilies(families: List<String>, state: WizardState): List<FamilyReason> {
+        val nonViable = state.selectedLecho == "Necrosis" || state.selectedLecho == "Esfacelo"
+        val wet = state.selectedExudado == "Alto" || state.selectedExudado == "Moderado"
+        val cavity = isCavitated(state)
+
+        fun evaluate(family: String): Pair<Int, Int> = when {
+            family == "Compresión Bicomponente" -> 0 to R.string.why_compression
+            family == "Acidos Grasos Hiperoxigenados" && state.isPielIntacta -> 0 to R.string.why_prevent
+            state.selectedInfeccion && family in ANTIMICROBIAL_FAMILIES -> 1 to R.string.why_infection
+            nonViable && family in DEBRIDING_FAMILIES -> 2 to R.string.why_debride
+            cavity && wet && (family == "Hidrofibra" || family == "Alginato") -> 3 to R.string.why_fill
+            !wet && family == "Hidrogel" -> 3 to R.string.why_hydrate
+            wet && family in ABSORBENT_FAMILIES -> 4 to R.string.why_absorb
+            family == "Protector Cutaneo" && isMacerated(state) -> 5 to R.string.why_skin
+            !nonViable && family in LOW_ADHERENCE_FAMILIES -> 6 to R.string.why_new_tissue
+            family == "Carbon" || family == "Carbón y plata" -> 7 to R.string.why_odour
+            family == "Limpieza de heridas" -> 9 to R.string.why_clean
+            else -> 8 to R.string.why_other
+        }
+        return families.map { it to evaluate(it) }
+            .sortedBy { (_, score) -> score.first } // orden estable: a igual prioridad, el de la regla
+            .map { (family, score) -> FamilyReason(family, score.second) }
     }
 
     /**

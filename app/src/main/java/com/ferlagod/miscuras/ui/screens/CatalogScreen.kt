@@ -176,7 +176,7 @@ fun CatalogScreen(
                         onClick = {
                             selectedFamilyFilter = if (selectedFamilyFilter == family) null else family
                         },
-                        label = { Text("$family ($count)") },
+                        label = { Text("${com.ferlagod.miscuras.ui.ClinicalTermMapper.translateClinicalTerm(family, androidx.compose.ui.platform.LocalContext.current)} ($count)") },
                         leadingIcon = if (selectedFamilyFilter == family) {
                             { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
                         } else null
@@ -354,7 +354,7 @@ private fun CatalogProductCard(
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        product.familiaGenerica,
+                        com.ferlagod.miscuras.ui.ClinicalTermMapper.translateClinicalTerm(product.familiaGenerica, androidx.compose.ui.platform.LocalContext.current),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,

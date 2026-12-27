@@ -41,6 +41,7 @@ import com.ferlagod.miscuras.ui.screens.PatientDetailScreen
 import com.ferlagod.miscuras.ui.screens.WoundDetailScreen
 import com.ferlagod.miscuras.ui.viewmodels.PatientViewModel
 
+import org.koin.android.ext.android.get
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -49,8 +50,21 @@ import org.koin.androidx.compose.koinViewModel
  * la raíz de navegación de Jetpack Compose invocando a [WoundScreen].
  */
 class MainActivity : AppCompatActivity() {
+    override fun onStart() {
+        super.onStart()
+        com.ferlagod.miscuras.ui.AppLock.onStart(get())
+    }
+
+    override fun onStop() {
+        super.onStop()
+        com.ferlagod.miscuras.ui.AppLock.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        com.ferlagod.miscuras.ui.AppLock.onCreate(this, get())
+        get<com.ferlagod.miscuras.sync.SyncManager>().start()
 
         // Diseño inmersivo sin usar enableEdgeToEdge() para evitar warning en Play Console (API 35)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -67,7 +81,7 @@ class MainActivity : AppCompatActivity() {
             }
             
             MisCurasTheme(darkTheme = isDarkTheme) {
-                Surface(modifier = Modifier.fillMaxSize()) {
+                Surface(modifier = Modifier.fillMaxSize()) { com.ferlagod.miscuras.ui.AppLockGate {
                     val navController = rememberNavController()
 
                     NavHost(navController = navController, startDestination = "dashboard") {
@@ -85,6 +99,12 @@ class MainActivity : AppCompatActivity() {
                                 onNavigateToWoundEval = {
                                     navController.navigate("wound_eval/-1")
                                 },
+                                onNavigateToAgenda = {
+                                    navController.navigate("agenda")
+                                },
+                                onNavigateToSync = {
+                                    navController.navigate("sync")
+                                },
                                 onNavigateToCatalog = {
                                     navController.navigate("catalog")
                                 },
@@ -98,6 +118,18 @@ class MainActivity : AppCompatActivity() {
                                     navController.navigate("glossary")
                                 }
                             )
+                        }
+
+                        composable("agenda") {
+                            com.ferlagod.miscuras.ui.screens.AgendaScreen(
+                                patientViewModel = patientViewModel,
+                                onBackClick = { navController.popBackStack() },
+                                onWoundClick = { woundId -> navController.navigate("wound_detail/$woundId") }
+                            )
+                        }
+
+                        composable("sync") {
+                            com.ferlagod.miscuras.ui.screens.SyncScreen(onBackClick = { navController.popBackStack() })
                         }
 
                         composable("catalog") {
@@ -149,6 +181,10 @@ class MainActivity : AppCompatActivity() {
                                 onNewEvaluationClick = { wId ->
                                     viewModel.resetWizard(wId)
                                     navController.navigate("wound_eval/$wId")
+                                },
+                                onEditEvaluationClick = { evaluation ->
+                                    viewModel.editEvaluation(evaluation)
+                                    navController.navigate("wound_eval/${evaluation.woundId}")
                                 }
                             )
                         }
@@ -175,7 +211,7 @@ class MainActivity : AppCompatActivity() {
                             )
                         }
                     }
-                }
+                } }
             }
         }
     }

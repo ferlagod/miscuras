@@ -26,6 +26,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -94,6 +96,8 @@ fun DashboardScreen(
     onQuickEvaluationClick: () -> Unit,
     onPatientClick: (Long) -> Unit,
     onNavigateToWoundEval: () -> Unit,
+    onNavigateToAgenda: () -> Unit = {},
+    onNavigateToSync: () -> Unit = {},
     onNavigateToCatalog: () -> Unit = {},
     onNavigateToResvech: () -> Unit = {},
     onNavigateToBraden: () -> Unit = {},
@@ -215,12 +219,14 @@ fun DashboardScreen(
             }
         }
     ) { paddingValues ->
-        Column(
+        // Toda la pantalla se desplaza: en horizontal la cabecera fija no dejaba ver a los pacientes
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 20.dp)
+                .padding(paddingValues),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 88.dp)
         ) {
+            item(key = "header") {
             Spacer(modifier = Modifier.height(8.dp))
             
             // === Hero Card: Evaluación Rápida (con gradiente) ===
@@ -245,13 +251,7 @@ fun DashboardScreen(
                 onClick = onQuickEvaluationClick,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-                    .shadow(
-                        elevation = 12.dp,
-                        shape = RoundedCornerShape(24.dp),
-                        ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                        spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                    ),
+                    .padding(bottom = 16.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = Color.Transparent
                 ),
@@ -303,6 +303,37 @@ fun DashboardScreen(
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f)
                         )
+                    }
+                }
+            }
+
+            // === Agenda: lo primero que se necesita al empezar el turno ===
+            if (cureStatus.isNotEmpty()) {
+                val agenda by patientViewModel.agenda.collectAsState()
+                val sections = remember(agenda, now) { agenda.groupingBy { it.section(now) }.eachCount() }
+                val overdue = sections[com.ferlagod.miscuras.data.models.AgendaSection.OVERDUE] ?: 0
+                val today = sections[com.ferlagod.miscuras.data.models.AgendaSection.TODAY] ?: 0
+                val urgent = overdue > 0
+                Card(
+                    onClick = onNavigateToAgenda,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (urgent) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = if (urgent) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface
+                    )
+                ) {
+                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.EventNote, contentDescription = null)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.agenda_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (overdue + today > 0) stringResource(R.string.agenda_card_pending, overdue, today) else stringResource(R.string.agenda_card_clear),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null)
                     }
                 }
             }
@@ -373,13 +404,15 @@ fun DashboardScreen(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+            }
 
             if (patients.isEmpty()) {
+                item(key = "empty") {
                 // === Empty State Premium ===
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .padding(vertical = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
@@ -431,13 +464,9 @@ fun DashboardScreen(
                         }
                     }
                 }
+                }
             } else {
                 // === Patient List with staggered animation ===
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 80.dp)
-                ) {
                     itemsIndexed(filteredPatients, key = { _, p -> p.id }) { index, patient ->
                         // Animación de entrada solo la primera vez y con retraso acotado:
                         // antes cada fila esperaba índice × 40 ms y se re-animaba al hacer scroll.
@@ -452,6 +481,7 @@ fun DashboardScreen(
 
                         AnimatedVisibility(
                             visible = visible,
+                            modifier = Modifier.padding(bottom = 10.dp),
                             enter = fadeIn(animationSpec = tween(300)) +
                                     slideInVertically(
                                         initialOffsetY = { it / 3 },
@@ -472,7 +502,6 @@ fun DashboardScreen(
                             )
                         }
                     }
-                }
             }
         }
     }
@@ -507,8 +536,8 @@ fun DashboardScreen(
     if (showAddSheet) {
         AddPatientBottomSheet(
             onDismiss = { showAddSheet = false },
-            onSave = { name, room ->
-                patientViewModel.addPatient(name, room)
+            onSave = { name, room, allergies ->
+                patientViewModel.addPatient(name, room, allergies)
                 showAddSheet = false
             }
         )
@@ -532,10 +561,16 @@ fun DashboardScreen(
             onRestoreClick = {
                 showSettings = false
                 backupPasswordMode = "restore"
+            },
+            onSyncClick = {
+                showSettings = false
+                onNavigateToSync()
             }
         )
     }
     
+    ProductSuggestionDialogs(woundViewModel)
+
     // Backup State handling
     when (backupState) {
         is com.ferlagod.miscuras.domain.BackupState.Loading -> {
@@ -666,14 +701,7 @@ private fun PatientCard(
             }
 
             if (onDeleteClick != null) {
-                IconButton(onClick = onDeleteClick) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = stringResource(R.string.cd_delete_patient),
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                com.ferlagod.miscuras.ui.components.DeleteMenu(stringResource(R.string.cd_delete_patient), onDeleteClick)
             } else {
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
@@ -772,11 +800,12 @@ private fun ToolShortcut(
 @Composable
 private fun AddPatientBottomSheet(
     onDismiss: () -> Unit,
-    onSave: (name: String, room: String) -> Unit
+    onSave: (name: String, room: String, allergies: String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var name by remember { mutableStateOf("") }
     var room by remember { mutableStateOf("") }
+    var allergies by remember { mutableStateOf("") }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -802,6 +831,7 @@ private fun AddPatientBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 32.dp)
         ) {
@@ -826,11 +856,6 @@ private fun AddPatientBottomSheet(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.quick_evaluation_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -883,13 +908,18 @@ private fun AddPatientBottomSheet(
                 )
             )
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Alergias desde el alta: el filtro de seguridad depende de ellas
+            com.ferlagod.miscuras.ui.components.AllergyField(allergies, { allergies = it })
+
+            Spacer(modifier = Modifier.height(20.dp))
 
             // Save Button
             Button(
                 onClick = {
                     if (name.isNotBlank()) {
-                        onSave(name, room)
+                        onSave(name.trim(), room.trim(), allergies)
                     }
                 },
                 modifier = Modifier

@@ -77,6 +77,7 @@ fun WoundDetailScreen(
     patientViewModel: PatientViewModel,
     onBackClick: () -> Unit,
     onNewEvaluationClick: (Long) -> Unit,
+    onEditEvaluationClick: (EvaluationEntity) -> Unit = {},
     pdfReportService: PdfReportService = koinInject()
 ) {
     val currentWoundState by patientViewModel.currentWound.collectAsState()
@@ -157,7 +158,8 @@ fun WoundDetailScreen(
                                         patient = currentPatient,
                                         wound = wound,
                                         evaluations = evaluations,
-                                        outputFile = pdfFile
+                                        outputFile = pdfFile,
+                                        localizedContext = context
                                     )
                                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                                         isGeneratingPdf = false
@@ -309,6 +311,7 @@ fun WoundDetailScreen(
                             eval = eval,
                             isFirst = index == 0,
                             isLast = index == reversedEvals.lastIndex,
+                            onEditClick = { onEditEvaluationClick(eval) },
                             onDeleteClick = { evalToDelete = eval }
                         )
                     }
@@ -450,6 +453,8 @@ private fun ChartCard(
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
+            // Colores del tema de la app (Vico usa por defecto los del sistema)
+            com.patrykandpatrick.vico.compose.style.ProvideChartStyle(com.patrykandpatrick.vico.compose.m3.style.m3ChartStyle()) {
             Chart(
                 chart = lineChart(),
                 chartModelProducer = modelProducer,
@@ -466,6 +471,7 @@ private fun ChartCard(
                     .fillMaxWidth()
                     .height(200.dp)
             )
+            }
         }
     }
 }
@@ -491,6 +497,7 @@ private fun TimelineEvaluationItem(
     eval: EvaluationEntity,
     isFirst: Boolean,
     isLast: Boolean,
+    onEditClick: () -> Unit,
     onDeleteClick: (() -> Unit)? = null
 ) {
     val dateStr = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(eval.timestamp))
@@ -562,49 +569,49 @@ private fun TimelineEvaluationItem(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        Icons.Rounded.CalendarToday,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = dateStr,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    if (isFirst) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Text(
-                                text = stringResource(R.string.latest_evaluation),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Rounded.CalendarToday,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.primary
                             )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = dateStr,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (isFirst) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.latest_evaluation),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                     }
 
-                    Spacer(modifier = Modifier.weight(1f))
-
+                    IconButton(onClick = onEditClick) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = stringResource(R.string.cd_edit_eval),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     if (onDeleteClick != null) {
-                        IconButton(
-                            onClick = onDeleteClick,
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = stringResource(R.string.cd_delete_eval),
-                                tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
+                        com.ferlagod.miscuras.ui.components.DeleteMenu(stringResource(R.string.cd_delete_eval), onDeleteClick)
                     }
                 }
 
@@ -668,10 +675,45 @@ private fun TimelineEvaluationItem(
                     )
                 }
 
+                // Resto de la valoración, plegado para que el historial siga siendo fácil de recorrer
+                var showDetails by androidx.compose.runtime.saveable.rememberSaveable(eval.id) { mutableStateOf(false) }
+                if (showDetails) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val exudate = tr(eval.exudateLevel) + if (eval.exudateType.isNotBlank()) " (${tr(eval.exudateType)})" else ""
+                    listOf(
+                        R.string.etiology_label to tr(eval.etiology),
+                        R.string.lbl_exudate to exudate,
+                        R.string.lbl_edges to tr(eval.edges),
+                        R.string.lbl_skin to tr(eval.perilesional),
+                        R.string.lbl_pain to "${eval.painLevel.toInt()}/10",
+                        R.string.lbl_cavity to if (eval.hasCavitation) eval.cavitationDetails.ifBlank { stringResource(R.string.yes) } else "",
+                        R.string.lbl_location to eval.specialLocation?.takeIf { it != "Ninguno" }?.let(tr).orEmpty()
+                    ).filter { it.second.isNotBlank() }.forEach { (label, value) ->
+                        Text(
+                            "${stringResource(label)}: $value",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                TextButton(onClick = { showDetails = !showDetails }, contentPadding = PaddingValues(0.dp)) {
+                    Text(stringResource(if (showDetails) R.string.history_details_hide else R.string.history_details_show))
+                }
+
+                if (!eval.notes.isNullOrBlank()) {
+                    Text(
+                        "${stringResource(R.string.lbl_notes)}: ${eval.notes}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
                 // Treatment
-                Spacer(modifier = Modifier.height(8.dp))
+                val (families, schedule) = com.ferlagod.miscuras.ui.ClinicalTermMapper.translateTreatment(eval.recommendedTreatment, chipContext)
                 Text(
-                    text = String.format(stringResource(R.string.eval_treatment_format), eval.recommendedTreatment),
+                    text = stringResource(R.string.eval_treatment_format, families) +
+                        if (schedule.isNotBlank()) "\n" + stringResource(R.string.frequency_format, schedule) else "",
                     fontWeight = FontWeight.Medium,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface

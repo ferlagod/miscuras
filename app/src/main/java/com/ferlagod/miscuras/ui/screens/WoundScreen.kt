@@ -180,16 +180,40 @@ fun WoundScreen(
         else -> ScreenState.Selection
     }
 
-    // Atrás desde una escala abierta dentro de la evaluación vuelve a la evaluación
-    BackHandler(enabled = currentScreenState == ScreenState.Braden || currentScreenState == ScreenState.Resvech) {
-        if (currentScreenState == ScreenState.Braden) viewModel.hideBraden() else viewModel.hideResvech()
+    var showExitConfirm by rememberSaveable { mutableStateOf(false) }
+    val requestExit = { if (viewModel.hasUnsavedChanges()) showExitConfirm = true else onExit() }
+
+    // Atrás nunca descarta la evaluación en silencio: cierra la herramienta abierta, retrocede un
+    // paso o, si se va a salir con datos sin guardar, pide confirmación.
+    BackHandler(enabled = currentScreenState != ScreenState.Splash) {
+        when (currentScreenState) {
+            ScreenState.Braden -> viewModel.hideBraden()
+            ScreenState.Resvech -> viewModel.hideResvech()
+            ScreenState.Glossary -> viewModel.hideGlossary()
+            ScreenState.ArMeasure -> viewModel.hideArMeasure()
+            ScreenState.Results -> viewModel.previousStep()
+            else -> if (configState.isExpertMode || wizardState.currentWizardStep == com.ferlagod.miscuras.ui.WizardStep.ETIOLOGY) {
+                requestExit()
+            } else {
+                viewModel.previousStep()
+            }
+        }
     }
 
-    BackHandler(
-        enabled = currentScreenState == ScreenState.Results || 
-                 (currentScreenState == ScreenState.Selection && wizardState.currentWizardStep != com.ferlagod.miscuras.ui.WizardStep.ETIOLOGY && !configState.isExpertMode)
-    ) {
-        viewModel.previousStep()
+    if (showExitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirm = false },
+            title = { Text(stringResource(R.string.exit_eval_title)) },
+            text = { Text(stringResource(R.string.exit_eval_text)) },
+            confirmButton = {
+                TextButton(onClick = { showExitConfirm = false; onExit() }) {
+                    Text(stringResource(R.string.exit_eval_confirm), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                Button(onClick = { showExitConfirm = false }) { Text(stringResource(R.string.exit_eval_stay)) }
+            }
+        )
     }
 
     if (showSettings) {
@@ -310,7 +334,7 @@ fun WoundScreen(
                         onArMeasureClick = { viewModel.showArMeasure() },
                         onBradenClick = { viewModel.showBraden() },
                         onToggleExpertMode = { viewModel.toggleExpertMode() },
-                        onExit = onExit
+                        onExit = requestExit
                     )
                 }
             }
@@ -332,7 +356,10 @@ fun WoundScreen(
                     context = context,
                     onEditStep = { step -> viewModel.goToStep(step) },
                     onOpenBraden = { viewModel.showBraden() },
-                    onOpenResvech = { viewModel.showResvech() }
+                    onOpenResvech = { viewModel.showResvech() },
+                    onRequestAi = { viewModel.requestAiExplanation() },
+                    onDateChanged = { viewModel.onEvaluationDateChanged(it) },
+                    onNotesChanged = { viewModel.onNotesChanged(it) }
                 )
             }
             ScreenState.Glossary -> {
@@ -362,6 +389,15 @@ fun WoundScreen(
 
         }
     }
+
+    ProductSuggestionDialogs(viewModel)
+}
+
+/** Formulario para sugerir un producto y su resultado. Compartido por el inicio y la evaluación. */
+@Composable
+internal fun ProductSuggestionDialogs(viewModel: WoundViewModel) {
+    val configState by viewModel.configState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     if (configState.showAddProductDialog) {
         SuggestProductDialog(
@@ -529,15 +565,8 @@ private fun SelectionContent(
             containerColor = Color.Transparent,
         topBar = {
             Column {
-                CenterAlignedTopAppBar(
+                TopAppBar(
                     title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(
-                                painter = painterResource(id = R.drawable.logo),
-                                contentDescription = stringResource(R.string.cd_logo),
-                                modifier = Modifier.size(36.dp).clip(CircleShape)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
                                     text = stringResource(R.string.selection_header_title),
@@ -558,7 +587,6 @@ private fun SelectionContent(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
                     },
                     navigationIcon = {
                         if (wizardState.currentWizardStep != com.ferlagod.miscuras.ui.WizardStep.ETIOLOGY) {
@@ -578,29 +606,31 @@ private fun SelectionContent(
                         }
                     },
                     actions = {
-                        IconButton(onClick = onToggleExpertMode) {
-                            Icon(
-                                imageVector = if (configState.isExpertMode) Icons.Rounded.List else Icons.Rounded.AutoAwesome,
-                                contentDescription = stringResource(R.string.expert_mode_title)
-                            )
+                        var menuOpen by remember { mutableStateOf(false) }
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.cd_more_options))
                         }
-                        IconButton(onClick = onBradenClick) {
-                            Icon(
-                                imageVector = Icons.Rounded.Warning,
-                                contentDescription = stringResource(R.string.cd_braden)
-                            )
-                        }
-                        IconButton(onClick = onGlossaryClick) {
-                            Icon(
-                                imageVector = Icons.Rounded.MenuBook,
-                                contentDescription = stringResource(R.string.cd_glossary)
-                            )
-                        }
-                        IconButton(onClick = onSettingsClick) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = stringResource(R.string.settings_title)
-                            )
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.expert_mode_title)) },
+                                    leadingIcon = { Icon(Icons.Rounded.List, contentDescription = null) },
+                                    onClick = { menuOpen = false; onToggleExpertMode() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.cd_braden)) },
+                                    leadingIcon = { Icon(Icons.Rounded.Warning, contentDescription = null) },
+                                    onClick = { menuOpen = false; onBradenClick() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.cd_glossary)) },
+                                    leadingIcon = { Icon(Icons.Rounded.MenuBook, contentDescription = null) },
+                                    onClick = { menuOpen = false; onGlossaryClick() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.settings_title)) },
+                                    leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                                    onClick = { menuOpen = false; onSettingsClick() }
+                                )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -717,33 +747,14 @@ private fun SelectionContent(
                         com.ferlagod.miscuras.ui.components.AllergyBanner(wizardState.patientAllergies)
                     }
                 }
+                if (step == com.ferlagod.miscuras.ui.WizardStep.ETIOLOGY) {
+                    if (evaluationState.copiedFrom != null || evaluationState.editingId != null) item(key = "origin_banner") { EvaluationOriginBanner(wizardState, evaluationState, onFindApositoClick) }
+                }
                 when (step) {
                     com.ferlagod.miscuras.ui.WizardStep.ETIOLOGY -> {
                         item {
                 val currentEtiologyTrans = ClinicalTermMapper.translateClinicalTerm(wizardState.selectedEtiology, context)
                 val optionsEtiologyTrans = WoundViewModel.opcionesEtiologia.map { ClinicalTermMapper.translateClinicalTerm(it, context) }.sorted()
-                
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Text(
-                            text = stringResource(R.string.welcome_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.welcome_desc),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-                }
                 
                 ChipGroupCard(
                     label = stringResource(R.string.etiology_label),
@@ -901,8 +912,8 @@ private fun SelectionContent(
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
+                }
+                        if (wizardState.selectedInfeccion) item {
                     val germOptionsTrans = listOf(
                         stringResource(R.string.germ_none),
                         context.getString(R.string.germ_pseudomonas),
@@ -1104,7 +1115,7 @@ private fun PainCard(
     val painColor = when {
         painLevel == 0f -> MaterialTheme.colorScheme.primary
         painLevel <= 3f -> androidx.compose.ui.graphics.Color(0xFF4CAF50)
-        painLevel <= 7f -> androidx.compose.ui.graphics.Color(0xFFFF9800)
+        painLevel <= 6f -> androidx.compose.ui.graphics.Color(0xFFFF9800)
         else -> MaterialTheme.colorScheme.error
     }
 
@@ -1273,7 +1284,10 @@ private fun ResultsContent(
     context: android.content.Context,
     onEditStep: (com.ferlagod.miscuras.ui.WizardStep) -> Unit = {},
     onOpenBraden: () -> Unit = {},
-    onOpenResvech: () -> Unit = {}
+    onOpenResvech: () -> Unit = {},
+    onRequestAi: () -> Unit = {},
+    onDateChanged: (Long?) -> Unit = {},
+    onNotesChanged: (String) -> Unit = {}
 ) {
     var selectedProduct by remember { mutableStateOf<ApositoEntity?>(null) }
 
@@ -1352,25 +1366,18 @@ private fun ResultsContent(
         .groupBy { it.familiaGenerica } 
     }
     
-    // Definir un orden lógico (Limpiadores primero, luego antimicrobianos, luego resto)
-    val ordenPrioridad = listOf(
-        "Limpieza de heridas", "Plata", "Malla DACC", "Cadexómero Yodado", "Alginogel", 
-        "Desbridante Enzimatico", "Alginato", "Hidrofibra", "Espuma Poliuretano", 
-        "Malla Silicona", "Hidrocoloide", "Hidrogel", "Colágeno", "Superabsorbente", 
-        "Carbon", "Carbón y plata", "Acidos Grasos Hiperoxigenados", "Protector Cutaneo", "Pomada"
-    )
-    
-    val familiasPrimariasOrdenadas = remember(productosPrimariosAgrupados) {
-        productosPrimariosAgrupados.keys.sortedWith(compareBy<String>(
-            { familia -> val idx = ordenPrioridad.indexOf(familia); if (idx != -1) idx else 999 },
-            { it }
-        ))
+    val prioritizedFamilies = remember(evaluationState.familiaRecomendada, wizardState) {
+        com.ferlagod.miscuras.domain.rules.RulesEngine().prioritizeFamilies(
+            ClinicalTermMapper.splitFamilies(evaluationState.familiaRecomendada.orEmpty()), wizardState
+        )
     }
-    val familiasSecundariasOrdenadas = remember(productosSecundariosAgrupados) {
-        productosSecundariosAgrupados.keys.sortedWith(compareBy<String>(
-            { familia -> val idx = ordenPrioridad.indexOf(familia); if (idx != -1) idx else 999 },
-            { it }
-        ))
+    // Los productos siguen el mismo orden que las familias recomendadas
+    val familyOrder = prioritizedFamilies.withIndex().associate { (i, f) -> f.family to i }
+    val familiasPrimariasOrdenadas = remember(productosPrimariosAgrupados, prioritizedFamilies) {
+        productosPrimariosAgrupados.keys.sortedWith(compareBy<String>({ familyOrder[it] ?: 999 }, { it }))
+    }
+    val familiasSecundariasOrdenadas = remember(productosSecundariosAgrupados, prioritizedFamilies) {
+        productosSecundariosAgrupados.keys.sortedWith(compareBy<String>({ familyOrder[it] ?: 999 }, { it }))
     }
 
     // La primera familia (la de mayor prioridad) se muestra desplegada
@@ -1402,31 +1409,34 @@ private fun ResultsContent(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )
-        }
-    ) { innerPadding ->
-        if (evaluationState.noMatchFound) {
-            // — Sin resultados —
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
-            ) {
-                // Las alertas de seguridad deben verse aunque no haya productos que mostrar
-                if (evaluationState.safetyAlerts.isNotEmpty()) {
-                    Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                        SafetyAlertsCard(alerts = evaluationState.safetyAlerts)
+        },
+        bottomBar = {
+            // Guardar siempre a la vista, sin tener que recorrer toda la lista de productos
+            if (onSaveEvaluation != null) {
+                Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = onSaveEvaluation,
+                        modifier = Modifier
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(androidx.compose.material.icons.Icons.Rounded.Save, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        val selected = evaluationState.selectedTreatmentProducts.size
+                        Text(
+                            stringResource(if (evaluationState.editingId != null) R.string.save_changes_button else R.string.save_evaluation_button) + if (selected > 0) " ($selected)" else "",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        )
                     }
                 }
-                NoMatchContent(
-                    modifier = Modifier.fillMaxWidth(),
-                    lecho = wizardState.selectedLecho,
-                    exudado = wizardState.selectedExudado,
-                    infeccion = wizardState.selectedInfeccion,
-                )
             }
-        } else {
-            // — Con resultados —
+        }
+    ) { innerPadding ->
+        run {
+            // Misma pantalla con o sin productos: la valoración, la foto y el guardado siempre están disponibles
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1435,17 +1445,6 @@ private fun ResultsContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)
             ) {
-                // Resumen de la evaluación
-                item {
-                    EvaluationSummaryCard(
-                        wizardState = wizardState,
-                        evaluationState = evaluationState,
-                        onEditStep = onEditStep,
-                        onOpenBraden = onOpenBraden,
-                        onOpenResvech = onOpenResvech
-                    )
-                }
-
                 // Alergias del paciente
                 if (wizardState.patientAllergies.isNotBlank()) {
                     item {
@@ -1497,10 +1496,18 @@ private fun ResultsContent(
                 }
 
                 // Familia recomendada
-                item {
-                    RecommendedFamilyCard(
-                        familia = evaluationState.familiaRecomendada ?: "",
+                if (evaluationState.noMatchFound) {
+                    item {
+                        NoMatchContent(
+                            modifier = Modifier.fillMaxWidth(),
+                            lecho = wizardState.selectedLecho,
+                            exudado = wizardState.selectedExudado,
+                            infeccion = wizardState.selectedInfeccion,
                         )
+                    }
+                }
+                if (evaluationState.familiaRecomendada != null) item {
+                    RecommendedFamilyCard(prioritizedFamilies)
                 }
 
                 // Frecuencia de Cura
@@ -1508,13 +1515,24 @@ private fun ResultsContent(
                     item {
                         Spacer(modifier = Modifier.height(8.dp))
                         FrequencyCard(
-                            frequency = evaluationState.cureFrequency
+                            frequency = ClinicalTermMapper.translateClinicalTerm(evaluationState.cureFrequency, context)
                         )
                     }
                 }
 
-                // Título de la sección de productos
+                // Resumen de la evaluación
                 item {
+                    EvaluationSummaryCard(
+                        wizardState = wizardState,
+                        evaluationState = evaluationState,
+                        onEditStep = onEditStep,
+                        onOpenBraden = onOpenBraden,
+                        onOpenResvech = onOpenResvech
+                    )
+                }
+
+                // Título de la sección de productos
+                if (familiasPrimariasOrdenadas.isNotEmpty()) item {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = stringResource(R.string.primary_dressing_category),
@@ -1551,7 +1569,7 @@ private fun ResultsContent(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "$familia (${productosDeFamilia.size})",
+                                    text = "${ClinicalTermMapper.translateClinicalTerm(familia, context)} (${productosDeFamilia.size})",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -1622,7 +1640,7 @@ private fun ResultsContent(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "$familia (${productosDeFamilia.size})",
+                                    text = "${ClinicalTermMapper.translateClinicalTerm(familia, context)} (${productosDeFamilia.size})",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -1657,11 +1675,18 @@ private fun ResultsContent(
                 }
 
                 // AI Response
-                item {
+                if (evaluationState.familiaRecomendada != null) item {
                     AiResponseCard(
                         isLoading = evaluationState.isAiLoading,
                         response = evaluationState.aiResponse,
-                        )
+                        offlineText = if (evaluationState.aiFailed) stringResource(
+                            R.string.ai_offline_format,
+                            ClinicalTermMapper.translateClinicalTerm(wizardState.selectedLecho, context),
+                            ClinicalTermMapper.translateClinicalTerm(wizardState.selectedExudado, context),
+                            ClinicalTermMapper.translateFamilies(evaluationState.familiaRecomendada.orEmpty(), context)
+                        ) else null,
+                        onRequest = onRequestAi
+                    )
                 }
 
                 // Imagen del lecho
@@ -1770,6 +1795,16 @@ private fun ResultsContent(
                     }
                 }
 
+                // Fecha y notas de la cura
+                if (onSaveEvaluation != null) item {
+                    EvaluationDateAndNotes(
+                        date = wizardState.evaluationDate,
+                        notes = wizardState.notes,
+                        onDateChanged = onDateChanged,
+                        onNotesChanged = onNotesChanged
+                    )
+                }
+
                 // Botón para sugerir producto
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
@@ -1778,30 +1813,6 @@ private fun ResultsContent(
                         modifier = Modifier.fillMaxWidth().height(50.dp)
                     ) {
                         Text(stringResource(R.string.suggest_product_button))
-                    }
-                }
-                
-                // Botón de Guardado Final
-                if (onSaveEvaluation != null) {
-                    item {
-                        Spacer(modifier = Modifier.height(24.dp))
-                        Button(
-                            onClick = onSaveEvaluation,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary
-                            )
-                        ) {
-                            Icon(androidx.compose.material.icons.Icons.Rounded.Save, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                stringResource(R.string.save_evaluation_button),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
                     }
                 }
             }
@@ -1976,48 +1987,69 @@ private fun SummaryChip(label: String, isError: Boolean = false) {
 // COMPONENTE — Tarjeta de familia recomendada
 // ============================================================
 
+/** Las familias más adecuadas para el problema dominante, con su motivo; el resto, plegado. */
 @Composable
-private fun RecommendedFamilyCard(familia: String, ) {
+private fun RecommendedFamilyCard(families: List<com.ferlagod.miscuras.domain.rules.FamilyReason>) {
+    val context = LocalContext.current
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val top = families.take(3)
+    val others = families.drop(3)
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                modifier = Modifier.size(48.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondary
-            ) {
-                Box(contentAlignment = Alignment.Center) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = stringResource(if (others.isEmpty()) (if (top.size > 1) R.string.recommended_family_plural else R.string.recommended_family_singular) else R.string.families_top_title),
+                style = MaterialTheme.typography.labelLarge
+            )
+            top.forEach { (family, reason) ->
+                Row {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondary,
-                        modifier = Modifier.size(28.dp)
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.padding(top = 2.dp).size(22.dp)
                     )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = ClinicalTermMapper.translateClinicalTerm(family, context),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(text = stringResource(reason), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
-            Spacer(modifier = Modifier.width(16.dp))
-            Column {
-                Text(
-                    text = if (familia.contains(" y ") || familia.contains(" and ") || familia.contains(" e ")) stringResource(R.string.recommended_family_plural) else stringResource(R.string.recommended_family_singular),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Text(
-                    text = familia,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
+            if (others.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.families_more_format, others.size),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.cd_expand_collapse)
+                    )
+                }
+                if (expanded) {
+                    others.forEach { (family, reason) ->
+                        Text(
+                            text = "${ClinicalTermMapper.translateClinicalTerm(family, context)}: ${stringResource(reason)}",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
             }
         }
     }
@@ -2558,7 +2590,8 @@ fun SettingsDialog(
     onDismiss: () -> Unit,
     onSuggestProductClick: () -> Unit,
     onBackupClick: () -> Unit = {},
-    onRestoreClick: () -> Unit = {}
+    onRestoreClick: () -> Unit = {},
+    onSyncClick: (() -> Unit)? = null
 ) {
         val uriHandler = LocalUriHandler.current
     var showDeveloperInfo by remember { mutableStateOf(false) }
@@ -2631,6 +2664,10 @@ fun SettingsDialog(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+                com.ferlagod.miscuras.ui.AppLockSetting()
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
                 // --- SUGERENCIAS ---
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -2657,6 +2694,26 @@ fun SettingsDialog(
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                // --- SINCRONIZACIÓN ---
+                if (onSyncClick != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.sync_title),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                        Text(
+                            text = stringResource(R.string.sync_settings_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(onClick = onSyncClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                            Text(stringResource(R.string.sync_open))
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
 
                 // --- COPIAS DE SEGURIDAD ---
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2992,7 +3049,7 @@ private fun SizeInputCard(
                         if (it.isEmpty() || it.matches(Regex("^\\d*[,.]?\\d*\$"))) onLengthChange(it) 
                     },
                     label = { Text(stringResource(R.string.wound_length_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -3009,7 +3066,7 @@ private fun SizeInputCard(
                         if (it.isEmpty() || it.matches(Regex("^\\d*[,.]?\\d*\$"))) onWidthChange(it) 
                     },
                     label = { Text(stringResource(R.string.wound_width_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -3026,7 +3083,7 @@ private fun SizeInputCard(
                         if (it.isEmpty() || it.matches(Regex("^\\d*[,.]?\\d*\$"))) onDepthChange(it) 
                     },
                     label = { Text(stringResource(R.string.wound_depth_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -3261,45 +3318,184 @@ private fun GermSelectorCard(
 // ============================================================
 // COMPONENTE — AI Response Card
 // ============================================================
+/** Avisa de que los datos vienen de otra evaluación y permite ir directamente al resultado. */
 @Composable
-private fun SafetyAlertsCard(alerts: List<String>) {
+private fun EvaluationOriginBanner(wizardState: WizardState, evaluationState: EvaluationState, onSeeResult: () -> Unit) {
+    val editing = evaluationState.editingId != null
+    val date = (if (editing) wizardState.evaluationDate else evaluationState.copiedFrom) ?: return
+    val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(date))
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        )
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Rounded.Warning,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                stringResource(if (editing) R.string.eval_editing_banner else R.string.copied_banner_title, dateStr),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            if (!editing) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(stringResource(R.string.copied_banner_text), style = MaterialTheme.typography.bodyMedium)
+            }
+            TextButton(
+                onClick = onSeeResult,
+                enabled = wizardState.isComplete && !evaluationState.isLoading,
+                modifier = Modifier.align(Alignment.End)
+            ) { Text(stringResource(R.string.copied_banner_button), fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+/** Fecha de la cura (por defecto, ahora) y observaciones libres. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EvaluationDateAndNotes(
+    date: Long?,
+    notes: String,
+    onDateChanged: (Long?) -> Unit,
+    onNotesChanged: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var pickingDate by rememberSaveable { mutableStateOf(false) }
+    var pickedDay by rememberSaveable { mutableStateOf<Long?>(null) } // medianoche UTC del día elegido
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.eval_date_label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    text = stringResource(R.string.safety_alerts_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.error
+                    date?.let { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(it)) } ?: stringResource(R.string.eval_date_now),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            alerts.forEach { alert ->
-                Row(modifier = Modifier.padding(top = 4.dp)) {
-                    Text(
-                        text = "•",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(end = 8.dp)
-                    )
-                    Text(
-                        text = alert,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
+            TextButton(onClick = { pickingDate = true }) { Text(stringResource(R.string.eval_date_change)) }
+        }
+        OutlinedTextField(
+            value = notes,
+            onValueChange = onNotesChanged,
+            label = { Text(stringResource(R.string.notes_label)) },
+            placeholder = { Text(stringResource(R.string.notes_hint)) },
+            minLines = 3,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+
+    // El selector de fecha trabaja en UTC: el día elegido se combina después con la hora local
+    val current = remember(date, pickingDate) { java.util.Calendar.getInstance().apply { date?.let { timeInMillis = it } } }
+    if (pickingDate) {
+        val utcDay = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).run {
+            clear()
+            set(current.get(java.util.Calendar.YEAR), current.get(java.util.Calendar.MONTH), current.get(java.util.Calendar.DAY_OF_MONTH))
+            timeInMillis
+        }
+        val state = rememberDatePickerState(initialSelectedDateMillis = utcDay)
+        DatePickerDialog(
+            onDismissRequest = { pickingDate = false },
+            confirmButton = {
+                TextButton(onClick = { pickedDay = state.selectedDateMillis; pickingDate = false }) { Text(stringResource(R.string.eval_date_next)) }
+            },
+            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text(stringResource(R.string.cancel_button)) } }
+        ) { DatePicker(state = state) }
+    }
+    pickedDay?.let { day ->
+        val time = rememberTimePickerState(current.get(java.util.Calendar.HOUR_OF_DAY), current.get(java.util.Calendar.MINUTE), is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { pickedDay = null },
+            text = { TimePicker(state = time) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val utc = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = day }
+                    val chosen = java.util.Calendar.getInstance().run {
+                        clear()
+                        set(utc.get(java.util.Calendar.YEAR), utc.get(java.util.Calendar.MONTH), utc.get(java.util.Calendar.DAY_OF_MONTH), time.hour, time.minute)
+                        timeInMillis
+                    }
+                    if (chosen > System.currentTimeMillis()) {
+                        android.widget.Toast.makeText(context, context.getString(R.string.eval_date_future), android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        onDateChanged(chosen)
+                        pickedDay = null
+                    }
+                }) { Text(stringResource(R.string.eval_date_ok)) }
+            },
+            dismissButton = { TextButton(onClick = { pickedDay = null }) { Text(stringResource(R.string.cancel_button)) } }
+        )
+    }
+}
+
+/** Alertas agrupadas por gravedad: las informativas van plegadas para no tapar las críticas. */
+@Composable
+private fun SafetyAlertsCard(alerts: List<com.ferlagod.miscuras.domain.rules.SafetyAlert>) {
+    val groups = alerts.distinct().groupBy { it.severity }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.ferlagod.miscuras.domain.rules.AlertSeverity.entries.forEach { severity ->
+            groups[severity]?.let { AlertGroupCard(severity, it) }
+        }
+    }
+}
+
+@Composable
+private fun AlertGroupCard(
+    severity: com.ferlagod.miscuras.domain.rules.AlertSeverity,
+    alerts: List<com.ferlagod.miscuras.domain.rules.SafetyAlert>
+) {
+    val context = LocalContext.current
+    val collapsible = severity == com.ferlagod.miscuras.domain.rules.AlertSeverity.INFO
+    var expanded by rememberSaveable(severity) { mutableStateOf(!collapsible) }
+    val scheme = MaterialTheme.colorScheme
+    val (container, content, titleRes) = when (severity) {
+        com.ferlagod.miscuras.domain.rules.AlertSeverity.CRITICAL -> Triple(scheme.errorContainer, scheme.onErrorContainer, R.string.alerts_critical_title)
+        com.ferlagod.miscuras.domain.rules.AlertSeverity.WARNING -> Triple(scheme.tertiaryContainer, scheme.onTertiaryContainer, R.string.alerts_warning_title)
+        com.ferlagod.miscuras.domain.rules.AlertSeverity.INFO -> Triple(scheme.surfaceVariant, scheme.onSurfaceVariant, R.string.alerts_info_title)
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = content)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (collapsible) Modifier.clickable { expanded = !expanded } else Modifier)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (collapsible) Icons.Rounded.Info else Icons.Rounded.Warning,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "${stringResource(titleRes)} (${alerts.size})",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            if (collapsible) {
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.cd_expand_collapse)
+                )
+            }
+        }
+        if (expanded) {
+            Column(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                alerts.forEach { alert ->
+                    Row {
+                        Text(text = "•", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 8.dp))
+                        Text(text = alert.text(context), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }
@@ -3307,7 +3503,7 @@ private fun SafetyAlertsCard(alerts: List<String>) {
 }
 
 @Composable
-private fun AiResponseCard(isLoading: Boolean, response: String?, ) {
+private fun AiResponseCard(isLoading: Boolean, response: String?, offlineText: String?, onRequest: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -3348,10 +3544,19 @@ private fun AiResponseCard(isLoading: Boolean, response: String?, ) {
                     CircularProgressIndicator(
                         color = MaterialTheme.colorScheme.onTertiaryContainer
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                }
+            } else if (response == null) {
+                // Solo se consulta a la IA si el profesional lo pide
+                Text(
+                    text = offlineText?.let { stringResource(R.string.ai_offline_title) + "\n\n" + it } ?: stringResource(R.string.ai_request_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(onClick = onRequest, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = stringResource(R.string.analyzing_wound),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        stringResource(if (offlineText != null) R.string.ai_retry_button else R.string.ai_request_button),
                         color = MaterialTheme.colorScheme.onTertiaryContainer
                     )
                 }
@@ -3362,7 +3567,7 @@ private fun AiResponseCard(isLoading: Boolean, response: String?, ) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = parseSimpleMarkdown(response ?: stringResource(R.string.ai_response_error)),
+                        text = parseSimpleMarkdown(response),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Start,
@@ -3530,6 +3735,7 @@ private fun ExpertModeView(
                     com.ferlagod.miscuras.ui.components.AllergyBanner(wizardState.patientAllergies)
                 }
             }
+            if (evaluationState.copiedFrom != null || evaluationState.editingId != null) item(key = "origin_banner") { EvaluationOriginBanner(wizardState, evaluationState, onFindApositoClick) }
             // ETIOLOGY
             item {
                 val optionsEtiologyTrans = WoundViewModel.opcionesEtiologia.map { ClinicalTermMapper.translateClinicalTerm(it, context) }.sorted()
@@ -3547,7 +3753,10 @@ private fun ExpertModeView(
                     "Sacro" -> context.getString(R.string.location_sacrum)
                     else -> stringResource(R.string.location_none)
                 }
-                ExpertExpandableSection(stringResource(R.string.wizard_step_size), "${wizardState.woundLength}x${wizardState.woundWidth} - $currentLocationTrans") {
+                ExpertExpandableSection(stringResource(R.string.wizard_step_size), listOfNotNull(
+                    if (wizardState.woundLength.isNotBlank() && wizardState.woundWidth.isNotBlank()) "${wizardState.woundLength} × ${wizardState.woundWidth} cm" else null,
+                    currentLocationTrans.takeIf { wizardState.specialLocation != "Ninguno" }
+                ).joinToString(" · ")) {
                     SizeInputCard(
                         lengthValue = wizardState.woundLength,
                         widthValue = wizardState.woundWidth,
@@ -3569,7 +3778,14 @@ private fun ExpertModeView(
                             }
                             onSpecialLocationChanged(dbLoc)
                         },
-                        onArMeasureClick = { onArMeasureClick() }
+                        onArMeasureClick = {
+                            val permission = android.Manifest.permission.CAMERA
+                            if (androidx.core.content.ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                onArMeasureClick()
+                            } else {
+                                cameraPermissionLauncher.launch(permission)
+                            }
+                        }
                     )
                 }
             }
@@ -3608,7 +3824,7 @@ private fun ExpertModeView(
                     val optionsBordesTrans = WoundViewModel.opcionesBordes.map { ClinicalTermMapper.translateClinicalTerm(it, context) }
                     val currentPeriTrans = ClinicalTermMapper.translateClinicalTerm(wizardState.selectedPerilesional, context)
                     val optionsPeriTrans = WoundViewModel.opcionesPerilesional.map { ClinicalTermMapper.translateClinicalTerm(it, context) }
-                    ExpertExpandableSection(stringResource(R.string.wizard_step_edges), "$currentBordesTrans - $currentPeriTrans") {
+                    ExpertExpandableSection(stringResource(R.string.wizard_step_edges), listOf(currentBordesTrans, currentPeriTrans).filter { it.isNotBlank() }.joinToString(" · ")) {
                         PainCard(painLevel = wizardState.painLevel, onPainChange = onPainLevelChanged)
                         ChipGroupCard(label = stringResource(R.string.perilesional_label), description = "", options = optionsPeriTrans, selectedOption = currentPeriTrans, onOptionSelected = {
                             onPerilesionalChanged(ClinicalTermMapper.mapToDbTerm(it, context, WoundViewModel.opcionesPerilesional))
@@ -3680,7 +3896,11 @@ fun ExpertExpandableSection(title: String, summary: String, content: @Composable
                 Icon(imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             }
             if (expanded) {
-                Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                // Column (no Box): las secciones con varias tarjetas se dibujaban unas sobre otras
+                Column(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     content()
                 }
             }

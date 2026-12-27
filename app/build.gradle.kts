@@ -26,8 +26,8 @@ android {
         applicationId = "com.ferlagod.miscuras"
         minSdk = 26
         targetSdk = 36
-        versionCode = 202611021
-        versionName = "1.1.0"
+        versionCode = 202612271
+        versionName = "1.1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
@@ -100,6 +100,16 @@ dependencies {
     val retrofitVersion = "2.11.0"
     implementation("com.squareup.retrofit2:retrofit:$retrofitVersion")
     implementation(libs.converter.gson)
+
+    // WebDAV / Nextcloud
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+
+    // Tareas en segundo plano (sincronización y recordatorio de curas)
+    implementation("androidx.work:work-runtime-ktx:2.11.2")
+
+    // Bloqueo con huella o PIN del teléfono
+    implementation("androidx.biometric:biometric:1.1.0")
 
     // Librería oficial para usar Gemini en Android
     implementation(libs.generativeai)

@@ -29,6 +29,7 @@ import com.ferlagod.miscuras.domain.PdfReportService
 import com.ferlagod.miscuras.network.NetworkClient
 import com.ferlagod.miscuras.ui.WoundViewModel
 import com.ferlagod.miscuras.ui.viewmodels.PatientViewModel
+import com.ferlagod.miscuras.ui.viewmodels.SyncViewModel
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -66,8 +67,10 @@ val appModule = module {
     single { EvaluateWoundUseCase(get(), get()) }
     single { BackupService(androidContext(), get()) }
     single { PdfReportService(androidContext()) }
+    single { com.ferlagod.miscuras.sync.SyncManager(androidContext(), get()) }
 
     // ViewModels
     viewModelOf(::WoundViewModel)
     viewModelOf(::PatientViewModel)
+    viewModelOf(::SyncViewModel)
 }

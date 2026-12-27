@@ -19,7 +19,10 @@ package com.ferlagod.miscuras.domain.usecase
 
 import com.ferlagod.miscuras.data.entities.ApositoEntity
 import com.ferlagod.miscuras.data.repository.ApositosRepository
+import com.ferlagod.miscuras.R
+import com.ferlagod.miscuras.domain.rules.AlertSeverity
 import com.ferlagod.miscuras.domain.rules.RulesEngine
+import com.ferlagod.miscuras.domain.rules.SafetyAlert
 import com.ferlagod.miscuras.network.AsistenteIA
 import com.ferlagod.miscuras.ui.WizardState
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +37,7 @@ data class EvaluationResult(
     val cureFrequency: String?,
     val cureIntervalHours: Int? = null,
     val productos: List<ApositoEntity>,
-    val safetyAlerts: List<String>
+    val safetyAlerts: List<SafetyAlert>
 )
 
 /**
@@ -60,23 +63,23 @@ class EvaluateWoundUseCase(
                 isSuperficialInfection = state.selectedInfeccion,
                 germ = state.infectionGerm
             )
-            val familiaModificada = rulesEngine.applyEtiologyOverrides(
+            val familiasCandidatas = rulesEngine.applyEtiologyOverrides(
                 baseFamilies = familiaConGermen,
                 etiology = state.selectedEtiology,
                 state = state
             )
             
-            alerts.addAll(rulesEngine.generatePostRecommendationAlerts(state, familiaModificada))
-
-            val productosBrutos = repository.obtenerProductosPorFamilias(familiaModificada)
+            val productosBrutos = repository.obtenerProductosPorFamilias(familiasCandidatas)
                 
             val wLength = state.woundLength.replace(",", ".").toFloatOrNull()
             val wWidth = state.woundWidth.replace(",", ".").toFloatOrNull()
             
             // Seguridad del paciente: alergias, antecedentes y antibióticos tópicos sin infección
             val safety = rulesEngine.filterProductsByPatientSafety(productosBrutos, state)
-            alerts.addAll(safety.alerts)
             val productosSeguros = safety.productos
+            val familiaModificada = rulesEngine.removeUnsafeFamilies(familiasCandidatas, productosBrutos, productosSeguros)
+            alerts.addAll(rulesEngine.generatePostRecommendationAlerts(state, familiaModificada))
+            alerts.addAll(safety.alerts)
 
             var productos = rulesEngine.filterProductsByDimensions(
                 products = productosSeguros,
@@ -102,11 +105,11 @@ class EvaluateWoundUseCase(
                 }.take(3) // Tomar los 3 más grandes
 
                 if (productos.isNotEmpty()) {
-                    alerts.add("Aviso: Las dimensiones de la herida superan el apósito máximo disponible. Considere utilizar múltiples apósitos solapados.")
+                    alerts.add(SafetyAlert(AlertSeverity.INFO, R.string.sa_oversize))
                 }
             }
 
-            val familiaFormateada = familiaModificada.split("/").joinToString(" y ") { it.trim() }
+            val familiaFormateada = familiaModificada.split("/").joinToString(", ") { it.trim() }
             val recommendedFrequency = rulesEngine.determineCureFrequency(state)
 
             EvaluationResult(
@@ -131,8 +134,8 @@ class EvaluateWoundUseCase(
         return bytes.joinToString("") { "%02x".format(it) }
     }
 
-    suspend fun getAiExplanation(state: WizardState, familiaFormateada: String): String? = withContext(Dispatchers.IO) {
-        val rawKey = "v2|${state.selectedEtiology}|${state.selectedLecho}|${state.selectedExudado}|${state.selectedExudateType}|${state.selectedInfeccion}|${state.infectionGerm}|${state.woundLength}|${state.woundWidth}|${state.woundDepth}|${state.hasCavitation}|${state.cavitationDetails}|${state.selectedBordes}|${state.selectedPerilesional}|${familiaFormateada}|${state.painLevel.toInt()}|${state.specialLocation}"
+    suspend fun getAiExplanation(state: WizardState, familiaFormateada: String, language: String): String? = withContext(Dispatchers.IO) {
+        val rawKey = "v4|$language|${state.selectedEtiology}|${state.selectedLecho}|${state.selectedExudado}|${state.selectedExudateType}|${state.selectedInfeccion}|${state.infectionGerm}|${state.woundLength}|${state.woundWidth}|${state.woundDepth}|${state.hasCavitation}|${state.selectedBordes}|${state.selectedPerilesional}|${familiaFormateada}|${state.painLevel.toInt()}|${state.specialLocation}"
         val cacheKey = rawKey.sha256()
         val cachedResponse = repository.getCachedAiResponse(cacheKey)
 
@@ -140,7 +143,7 @@ class EvaluateWoundUseCase(
             return@withContext cachedResponse
         }
 
-        val (respuesta, esFallback) = AsistenteIA.obtenerExplicacionEducativa(
+        val respuesta = AsistenteIA.obtenerExplicacionEducativa(
             etiologia = state.selectedEtiology,
             lecho = state.selectedLecho,
             exudado = state.selectedExudado,
@@ -151,17 +154,16 @@ class EvaluateWoundUseCase(
             tamanoAncho = state.woundWidth,
             tamanoProfundidad = state.woundDepth,
             tieneCavitacion = state.hasCavitation,
-            detallesCavitacion = state.cavitationDetails,
             bordes = state.selectedBordes,
             zonaEspecial = state.specialLocation,
             pielPerilesional = state.selectedPerilesional,
             recomendacionBD = familiaFormateada,
-            dolor = state.painLevel.toInt()
+            dolor = state.painLevel.toInt(),
+            idioma = language
         )
         
-        // Solo se cachean respuestas reales de la IA: el texto de contingencia offline no debe
-        // bloquear durante 7 días la explicación cuando vuelva la conexión.
-        if (respuesta.isNotBlank() && !esFallback) {
+        // Los fallos no se cachean: la explicación debe poder pedirse de nuevo al volver la conexión
+        if (!respuesta.isNullOrBlank()) {
             repository.saveCachedAiResponse(cacheKey, respuesta)
         }
         

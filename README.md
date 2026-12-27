@@ -25,7 +25,10 @@ Las recomendaciones sugeridas por la aplicación se fundamentan estrictamente en
 - ⚠️ **Control de Interacciones:** Alerta al profesional sobre posibles incompatibilidades, interacciones y precauciones entre apósitos y otros productos antes de la aplicación.
 - 🎨 **Interfaz de Alta Calidad:** Diseño fluido, premium y minimalista adaptado por defecto a **Tema Oscuro** y con soporte completo para Tema Claro o del Sistema.
 - 🌐 **Soporte Multi-idioma:** Traducido de forma instantánea a **Español**, **Inglés** y **Portugués**.
-- 🔌 **Funcionamiento 100% Offline:** Toda la base de datos de productos y reglas clínicas se aloja en una base de datos local Room SQLite, permitiendo su uso en entornos hospitalarios o de atención domiciliaria sin necesidad de conexión a Internet.
+- 📅 **Agenda y seguimiento:** Curas atrasadas, de hoy y próximas de todos los pacientes, historial con fotografías y notas, e informe PDF.
+- 🔄 **Sincronización opcional:** Mismos datos en varios dispositivos con tu **Nextcloud** o servidor **WebDAV** (HTTPS), cifrados en el dispositivo antes de subirse.
+- 🔒 **Privacidad:** Base de datos cifrada, copias de seguridad con contraseña y bloqueo opcional con huella, cara o PIN.
+- 🔌 **Funciona sin conexión:** Toda la base de datos de productos y reglas clínicas se aloja en una base de datos local Room SQLite, permitiendo su uso en entornos hospitalarios o de atención domiciliaria sin necesidad de conexión a Internet.
 
 ---
 

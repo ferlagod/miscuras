@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,26 +47,25 @@ import com.ferlagod.miscuras.R
 @Composable
 fun BradenScreen(
     onBackClick: () -> Unit,
-    onScoreCalculated: (Int) -> Unit = {},
+    /** Si se indica, la escala se ha abierto desde una evaluación y su puntuación se puede guardar en ella. */
+    onScoreCalculated: ((Int) -> Unit)? = null,
 ) {
-    var percepcion by remember { mutableStateOf(4) }
-    var humedad by remember { mutableStateOf(4) }
-    var actividad by remember { mutableStateOf(4) }
-    var movilidad by remember { mutableStateOf(4) }
-    var nutricion by remember { mutableStateOf(4) }
-    var roce by remember { mutableStateOf(3) }
-    var hasInteracted by remember { mutableStateOf(false) }
+    // null = sin responder: antes lo no contestado contaba como la mejor puntuación y ocultaba el riesgo
+    var percepcion by rememberSaveable { mutableStateOf<Int?>(null) }
+    var humedad by rememberSaveable { mutableStateOf<Int?>(null) }
+    var actividad by rememberSaveable { mutableStateOf<Int?>(null) }
+    var movilidad by rememberSaveable { mutableStateOf<Int?>(null) }
+    var nutricion by rememberSaveable { mutableStateOf<Int?>(null) }
+    var roce by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    val totalScore = percepcion + humedad + actividad + movilidad + nutricion + roce
-
-    LaunchedEffect(totalScore, hasInteracted) {
-        if (hasInteracted) {
-            onScoreCalculated(totalScore)
-        }
-    }
+    val answers = listOf(percepcion, humedad, actividad, movilidad, nutricion, roce)
+    val answered = answers.count { it != null }
+    val isComplete = answered == answers.size
+    val totalScore = answers.sumOf { it ?: 0 }
 
     // Braden-Bergstrom: ≥19 sin riesgo · 15-18 bajo · 13-14 moderado · 10-12 alto · ≤9 muy alto
     val riskLevel = when {
+        !isComplete -> stringResource(R.string.scale_answered_format, answered, answers.size)
         totalScore >= 19 -> stringResource(R.string.braden_risk_none)
         totalScore >= 15 -> stringResource(R.string.braden_risk_low)
         totalScore in 13..14 -> stringResource(R.string.braden_risk_moderate)
@@ -74,6 +74,7 @@ fun BradenScreen(
     }
 
     val colorRisk = when {
+        !isComplete -> MaterialTheme.colorScheme.onSurfaceVariant
         totalScore >= 19 -> androidx.compose.ui.graphics.Color(0xFF4CAF50)
         totalScore >= 15 -> androidx.compose.ui.graphics.Color(0xFF8BC34A)
         totalScore in 13..14 -> androidx.compose.ui.graphics.Color(0xFFFF9800)
@@ -81,6 +82,7 @@ fun BradenScreen(
     }
 
     val recommendations = when {
+        !isComplete -> stringResource(R.string.scale_incomplete_desc)
         totalScore >= 19 -> stringResource(R.string.braden_rec_none)
         totalScore >= 15 -> stringResource(R.string.braden_rec_low)
         totalScore in 13..14 -> stringResource(R.string.braden_rec_moderate)
@@ -105,6 +107,30 @@ fun BradenScreen(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )
+        },
+        bottomBar = {
+            if (onScoreCalculated != null) {
+                Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
+                    Button(
+                        onClick = {
+                            onScoreCalculated(totalScore)
+                            onBackClick()
+                        },
+                        enabled = isComplete,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(16.dp)
+                            .height(52.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Text(
+                            if (isComplete) stringResource(R.string.braden_use_in_evaluation, totalScore)
+                            else stringResource(R.string.scale_answered_format, answered, answers.size)
+                        )
+                    }
+                }
+            }
         },
         snackbarHost = {
             if (showSnackbar) {
@@ -135,7 +161,7 @@ fun BradenScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "$totalScore ${stringResource(R.string.braden_points)}",
+                        text = if (isComplete) "$totalScore ${stringResource(R.string.braden_points)}" else "—",
                         style = MaterialTheme.typography.displayMedium,
                         fontWeight = FontWeight.Bold,
                         color = colorRisk
@@ -153,37 +179,37 @@ fun BradenScreen(
                 title = stringResource(R.string.braden_sensory),
                 options = listOf(stringResource(R.string.braden_sensory1), stringResource(R.string.braden_sensory2), stringResource(R.string.braden_sensory3), stringResource(R.string.braden_sensory4)),
                 selectedValue = percepcion,
-                onSelected = { percepcion = it; hasInteracted = true }
+                onSelected = { percepcion = it }
             )
             BradenCategory(
                 title = stringResource(R.string.braden_moisture),
                 options = listOf(stringResource(R.string.braden_moisture1), stringResource(R.string.braden_moisture2), stringResource(R.string.braden_moisture3), stringResource(R.string.braden_moisture4)),
                 selectedValue = humedad,
-                onSelected = { humedad = it; hasInteracted = true }
+                onSelected = { humedad = it }
             )
             BradenCategory(
                 title = stringResource(R.string.braden_activity),
                 options = listOf(stringResource(R.string.braden_activity1), stringResource(R.string.braden_activity2), stringResource(R.string.braden_activity3), stringResource(R.string.braden_activity4)),
                 selectedValue = actividad,
-                onSelected = { actividad = it; hasInteracted = true }
+                onSelected = { actividad = it }
             )
             BradenCategory(
                 title = stringResource(R.string.braden_mobility),
                 options = listOf(stringResource(R.string.braden_mobility1), stringResource(R.string.braden_mobility2), stringResource(R.string.braden_mobility3), stringResource(R.string.braden_mobility4)),
                 selectedValue = movilidad,
-                onSelected = { movilidad = it; hasInteracted = true }
+                onSelected = { movilidad = it }
             )
             BradenCategory(
                 title = stringResource(R.string.braden_nutrition),
                 options = listOf(stringResource(R.string.braden_nutrition1), stringResource(R.string.braden_nutrition2), stringResource(R.string.braden_nutrition3), stringResource(R.string.braden_nutrition4)),
                 selectedValue = nutricion,
-                onSelected = { nutricion = it; hasInteracted = true }
+                onSelected = { nutricion = it }
             )
             BradenCategory(
                 title = stringResource(R.string.braden_friction),
                 options = listOf(stringResource(R.string.braden_friction1), stringResource(R.string.braden_friction2), stringResource(R.string.braden_friction3)),
                 selectedValue = roce,
-                onSelected = { roce = it; hasInteracted = true }
+                onSelected = { roce = it }
             )
 
             // Recomendaciones
@@ -220,6 +246,7 @@ fun BradenScreen(
                                 showSnackbar = false
                             }
                         },
+                        enabled = isComplete,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
@@ -239,7 +266,7 @@ fun BradenScreen(
 private fun BradenCategory(
     title: String,
     options: List<String>,
-    selectedValue: Int,
+    selectedValue: Int?,
     onSelected: (Int) -> Unit
 ) {
     Card(
