@@ -365,6 +365,9 @@ class WoundViewModel(
                     selectedInfeccion = false, infectionGerm = "Desconocido",
                     selectedBordes = "Sanos/Íntegros", selectedPerilesional = "Sana"
                 )
+            } else if (it.isPielIntacta) {
+                // Los valores que rellenó «Piel Intacta» no son una valoración: hay que volver a elegirlos
+                it.copy(selectedLecho = lecho, selectedExudado = "", selectedBordes = "", selectedPerilesional = "")
             } else {
                 it.copy(selectedLecho = lecho)
             }

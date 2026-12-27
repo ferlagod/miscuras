@@ -934,8 +934,8 @@ private fun SelectionContent(
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
+                }
+                        if (wizardState.selectedInfeccion) item {
                     val germOptionsTrans = listOf(
                         stringResource(R.string.germ_none),
                         context.getString(R.string.germ_pseudomonas),
@@ -1137,7 +1137,7 @@ private fun PainCard(
     val painColor = when {
         painLevel == 0f -> MaterialTheme.colorScheme.primary
         painLevel <= 3f -> androidx.compose.ui.graphics.Color(0xFF4CAF50)
-        painLevel <= 7f -> androidx.compose.ui.graphics.Color(0xFFFF9800)
+        painLevel <= 6f -> androidx.compose.ui.graphics.Color(0xFFFF9800)
         else -> MaterialTheme.colorScheme.error
     }
 
@@ -3025,7 +3025,7 @@ private fun SizeInputCard(
                         if (it.isEmpty() || it.matches(Regex("^\\d*[,.]?\\d*\$"))) onLengthChange(it) 
                     },
                     label = { Text(stringResource(R.string.wound_length_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -3042,7 +3042,7 @@ private fun SizeInputCard(
                         if (it.isEmpty() || it.matches(Regex("^\\d*[,.]?\\d*\$"))) onWidthChange(it) 
                     },
                     label = { Text(stringResource(R.string.wound_width_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -3059,7 +3059,7 @@ private fun SizeInputCard(
                         if (it.isEmpty() || it.matches(Regex("^\\d*[,.]?\\d*\$"))) onDepthChange(it) 
                     },
                     label = { Text(stringResource(R.string.wound_depth_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -3580,7 +3580,10 @@ private fun ExpertModeView(
                     "Sacro" -> context.getString(R.string.location_sacrum)
                     else -> stringResource(R.string.location_none)
                 }
-                ExpertExpandableSection(stringResource(R.string.wizard_step_size), "${wizardState.woundLength}x${wizardState.woundWidth} - $currentLocationTrans") {
+                ExpertExpandableSection(stringResource(R.string.wizard_step_size), listOfNotNull(
+                    if (wizardState.woundLength.isNotBlank() && wizardState.woundWidth.isNotBlank()) "${wizardState.woundLength} × ${wizardState.woundWidth} cm" else null,
+                    currentLocationTrans.takeIf { wizardState.specialLocation != "Ninguno" }
+                ).joinToString(" · ")) {
                     SizeInputCard(
                         lengthValue = wizardState.woundLength,
                         widthValue = wizardState.woundWidth,
@@ -3602,7 +3605,14 @@ private fun ExpertModeView(
                             }
                             onSpecialLocationChanged(dbLoc)
                         },
-                        onArMeasureClick = { onArMeasureClick() }
+                        onArMeasureClick = {
+                            val permission = android.Manifest.permission.CAMERA
+                            if (androidx.core.content.ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                onArMeasureClick()
+                            } else {
+                                cameraPermissionLauncher.launch(permission)
+                            }
+                        }
                     )
                 }
             }
@@ -3641,7 +3651,7 @@ private fun ExpertModeView(
                     val optionsBordesTrans = WoundViewModel.opcionesBordes.map { ClinicalTermMapper.translateClinicalTerm(it, context) }
                     val currentPeriTrans = ClinicalTermMapper.translateClinicalTerm(wizardState.selectedPerilesional, context)
                     val optionsPeriTrans = WoundViewModel.opcionesPerilesional.map { ClinicalTermMapper.translateClinicalTerm(it, context) }
-                    ExpertExpandableSection(stringResource(R.string.wizard_step_edges), "$currentBordesTrans - $currentPeriTrans") {
+                    ExpertExpandableSection(stringResource(R.string.wizard_step_edges), listOf(currentBordesTrans, currentPeriTrans).filter { it.isNotBlank() }.joinToString(" · ")) {
                         PainCard(painLevel = wizardState.painLevel, onPainChange = onPainLevelChanged)
                         ChipGroupCard(label = stringResource(R.string.perilesional_label), description = "", options = optionsPeriTrans, selectedOption = currentPeriTrans, onOptionSelected = {
                             onPerilesionalChanged(ClinicalTermMapper.mapToDbTerm(it, context, WoundViewModel.opcionesPerilesional))
