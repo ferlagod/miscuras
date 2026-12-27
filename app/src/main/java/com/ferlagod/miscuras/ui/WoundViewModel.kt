@@ -151,7 +151,7 @@ data class EvaluationState(
     val isLoading: Boolean = false,
     val isSaved: Boolean = false,
     val noMatchFound: Boolean = false,
-    val safetyAlerts: List<String> = emptyList(),
+    val safetyAlerts: List<com.ferlagod.miscuras.domain.rules.SafetyAlert> = emptyList(),
     val aiResponse: String? = null,
     val isAiLoading: Boolean = false
 )
@@ -503,8 +503,9 @@ class WoundViewModel(
      */
     fun generarResumenEvolutivo(productoSeleccionado: String, context: android.content.Context): String {
         val wizard = _wizardState.value
+        val tr = { term: String -> ClinicalTermMapper.translateClinicalTerm(term, context) }
         val eval = _evaluationState.value
-        val infText = if (wizard.selectedInfeccion) String.format(context.getString(R.string.rep_inf_yes_format), wizard.infectionGerm) else context.getString(R.string.no)
+        val infText = if (wizard.selectedInfeccion) String.format(context.getString(R.string.rep_inf_yes_format), tr(wizard.infectionGerm)) else context.getString(R.string.no)
         val tamaño = if (wizard.woundLength.isNotEmpty() && wizard.woundWidth.isNotEmpty()) {
             val depthStr = if (wizard.woundDepth.isNotEmpty()) " x ${wizard.woundDepth}" else ""
             "${wizard.woundLength} x ${wizard.woundWidth}$depthStr cm"
@@ -531,14 +532,14 @@ class WoundViewModel(
 
         return """
             ${context.getString(R.string.rep_timers_title)}
-            ${context.getString(R.string.etiology_label)}: ${wizard.selectedEtiology}
-            ${context.getString(R.string.rep_tissue)}${wizard.selectedLecho}
+            ${context.getString(R.string.etiology_label)}: ${tr(wizard.selectedEtiology)}
+            ${context.getString(R.string.rep_tissue)}${tr(wizard.selectedLecho)}
             ${context.getString(R.string.rep_infection)}$infText
-            ${context.getString(R.string.rep_moisture)}${wizard.selectedExudado}${if (wizard.selectedExudateType.isNotBlank()) " (${wizard.selectedExudateType})" else ""}
-            ${String.format(context.getString(R.string.rep_edges_format), wizard.selectedBordes, wizard.selectedPerilesional)}
+            ${context.getString(R.string.rep_moisture)}${tr(wizard.selectedExudado)}${if (wizard.selectedExudateType.isNotBlank()) " (${tr(wizard.selectedExudateType)})" else ""}
+            ${String.format(context.getString(R.string.rep_edges_format), tr(wizard.selectedBordes), tr(wizard.selectedPerilesional))}
             ${String.format(context.getString(R.string.rep_pain_format), wizard.painLevel.toInt())}
             ${String.format(context.getString(R.string.rep_size_format), tamaño)}${if (wizard.hasCavitation) "\n            ${context.getString(R.string.rep_cavitation_format, if (wizard.cavitationDetails.isNotEmpty()) wizard.cavitationDetails else context.getString(R.string.yes))}" else ""}
-            ${String.format(context.getString(R.string.rep_location_format), wizard.specialLocation)}$bradenText
+            ${String.format(context.getString(R.string.rep_location_format), tr(wizard.specialLocation))}$bradenText
 
             ${context.getString(R.string.rep_plan_title)}
             $aiPlan$bradenPrevencion
@@ -582,7 +583,7 @@ class WoundViewModel(
                 }
 
                 aiJob = viewModelScope.launch(Dispatchers.IO) {
-                    val respuesta = evaluateWoundUseCase.getAiExplanation(wizardSnapshot, result.familiaRecomendada)
+                    val respuesta = evaluateWoundUseCase.getAiExplanation(wizardSnapshot, result.familiaRecomendada, _configState.value.currentLanguage)
                     // Evitar que una respuesta tardía de una búsqueda anterior sobrescriba la actual
                     if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true) {
                         _evaluationState.update { it.copy(aiResponse = respuesta, isAiLoading = false) }

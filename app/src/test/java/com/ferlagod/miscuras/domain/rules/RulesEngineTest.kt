@@ -17,7 +17,9 @@
  */
 package com.ferlagod.miscuras.domain.rules
 
+import com.ferlagod.miscuras.R
 import com.ferlagod.miscuras.data.entities.ApositoEntity
+import com.ferlagod.miscuras.ui.ClinicalTermMapper
 import com.ferlagod.miscuras.ui.WizardState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,7 +58,7 @@ class RulesEngineTest {
         val state = WizardState(selectedEtiology = "Úlcera Venosa", selectedLecho = "Granulación", selectedExudado = "Bajo")
         val fams = engine.applyEtiologyOverrides("Malla Silicona", state.selectedEtiology, state)
         assertTrue(families(fams).contains("Compresión Bicomponente"))
-        assertTrue(engine.generatePostRecommendationAlerts(state, fams).any { it.contains("ITB") })
+        assertTrue(engine.generatePostRecommendationAlerts(state, fams).any { it.textRes == R.string.sa_compression })
     }
 
     @Test
@@ -123,7 +125,7 @@ class RulesEngineTest {
 
         val iodine = engine.filterProductsByPatientSafety(all, WizardState(selectedInfeccion = true, patientAllergies = "Povidona yodada"))
         assertFalse(iodine.productos.contains(iodosorb))
-        assertTrue(iodine.alerts.any { it.contains("yodo") })
+        assertTrue(iodine.alerts.any { ResArg(R.string.reason_iodine) in it.args })
 
         val plata = engine.filterProductsByPatientSafety(all, WizardState(selectedInfeccion = true, patientAllergies = "plata"))
         assertEquals(listOf(iodosorb, sorbact), plata.productos)
@@ -150,5 +152,12 @@ class RulesEngineTest {
         val iodosorb = product("Iodosorb Pomada", "Cadexómero Yodado")
         val r = engine.filterProductsByPatientSafety(listOf(iodosorb), WizardState(selectedInfeccion = true, patientHistory = "Hipotiroidismo, Levotiroxina"))
         assertTrue(r.productos.isEmpty())
+    }
+
+    @Test
+    fun storedFamilies_areSplitWithOldAndNewSeparators() {
+        val expected = listOf("Plata", "Carbón y plata", "TPN")
+        assertEquals(expected, ClinicalTermMapper.splitFamilies("Plata y Carbón y plata y TPN"))
+        assertEquals(expected, ClinicalTermMapper.splitFamilies("Plata, Carbón y plata, TPN"))
     }
 }

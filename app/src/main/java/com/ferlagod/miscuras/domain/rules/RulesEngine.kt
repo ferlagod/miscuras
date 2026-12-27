@@ -17,6 +17,7 @@
  */
 package com.ferlagod.miscuras.domain.rules
 
+import com.ferlagod.miscuras.R
 import com.ferlagod.miscuras.data.entities.ApositoEntity
 import com.ferlagod.miscuras.ui.WizardState
 import java.text.Normalizer
@@ -26,7 +27,7 @@ import java.text.Normalizer
  */
 data class SafetyFilterResult(
     val productos: List<ApositoEntity>,
-    val alerts: List<String>
+    val alerts: List<SafetyAlert>
 )
 
 /**
@@ -74,59 +75,59 @@ class RulesEngine {
     /**
      * Genera la lista de alertas de seguridad basadas en el estado clínico de la herida.
      */
-    fun generateSafetyAlerts(state: WizardState): List<String> {
-        val alerts = mutableListOf<String>()
+    fun generateSafetyAlerts(state: WizardState): List<SafetyAlert> {
+        val alerts = mutableListOf<SafetyAlert>()
 
         if (state.selectedEtiology == "Úlcera Arterial") {
-            alerts.add("Alerta Crítica: En úlceras arteriales el desbridamiento y la terapia compresiva están contraindicados sin valoración vascular previa (ITB). Se han excluido de la recomendación el desbridamiento, la TPN, la compresión y los hidrocoloides oclusivos.")
+            alerts.add(SafetyAlert(AlertSeverity.CRITICAL, R.string.sa_arterial))
         }
         if (state.selectedEtiology == "Úlcera Venosa") {
-            alerts.add("Aviso: En úlceras venosas la compresión es el pilar del tratamiento, pero solo tras medir el índice tobillo-brazo (ITB): compresión completa con ITB ≥ 0,8; reducida (p. ej. sistemas «Lite») con ITB 0,6-0,8; contraindicada con ITB < 0,6 o ante sospecha de componente arterial.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_venous))
         }
         if (state.selectedEtiology == "Pie Diabético") {
-            alerts.add("Aviso: En pie diabético, la descarga eficaz de la presión y el control glucémico son esenciales. Se evitan los hidrocoloides oclusivos (pueden enmascarar una infección) y debe descartarse isquemia antes de desbridar.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_diabetic))
         }
 
         if (state.selectedInfeccion) {
-            alerts.add("Precaución: Evitar apósitos oclusivos como hidrocoloides. Priorizar apósitos de plata, DACC o cadexómero yodado.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_infection))
         }
 
         if (state.selectedLecho == "Necrosis") {
-            alerts.add("Recordatorio: No aplicar desbridamiento enzimático (colagenasa) junto con apósitos de plata ni yodo porque inactivan la enzima. La TPN no debe aplicarse sobre escara necrótica sin desbridar.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_necrosis))
             if (state.selectedExudado == "Nulo") {
-                alerts.add("Alerta: Ante necrosis seca con sospecha de isquemia, evite el desbridamiento y valore derivación a especialista/cirugía vascular.")
+                alerts.add(SafetyAlert(AlertSeverity.CRITICAL, R.string.sa_dry_necrosis))
             }
         }
 
         if (state.selectedExudado == "Alto") {
-            alerts.add("Aviso: Ante exudado alto, vigilar maceración en bordes. Considerar películas barrera no irritantes.")
+            alerts.add(SafetyAlert(AlertSeverity.INFO, R.string.sa_high_exudate))
         }
 
         if (state.painLevel >= 4f) {
-            alerts.add("Aviso: Dolor significativo (${state.painLevel.toInt()}/10). Priorizar apósitos atraumáticos (bordes de silicona suave, hidrogeles) y evitar gasas adherentes.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_pain, listOf(state.painLevel.toInt().toString())))
         }
 
         if (isCavitated(state)) {
-            alerts.add("Aviso: Herida cavitada o con profundidad. Rellene el espacio muerto (cintas de alginato/hidrofibra si hay exudado; hidrogel si el lecho está seco) antes de aplicar el apósito secundario.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_cavity))
         }
 
         return alerts
     }
 
-    fun generatePostRecommendationAlerts(state: WizardState, recommendedFamilies: String): List<String> {
-        val alerts = mutableListOf<String>()
+    fun generatePostRecommendationAlerts(state: WizardState, recommendedFamilies: String): List<SafetyAlert> {
+        val alerts = mutableListOf<SafetyAlert>()
         val families = recommendedFamilies.split("/").map { it.trim() }
 
         if ((families.contains("Alginato") || families.contains("Hidrofibra")) && (state.selectedExudado == "Nulo" || state.selectedExudado == "Bajo")) {
-            alerts.add("Precaución: El uso de alginatos o hidrofibras en heridas con escaso exudado puede desecar el lecho y adherirse al tejido. Considere usar apósitos pre-hidratados o mallas de contacto.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_alginate_dry))
         }
 
         if (families.contains("Cadexómero Yodado") && state.selectedExudado == "Nulo") {
-            alerts.add("Precaución: El Cadexómero Yodado requiere humedad para activarse. Al tener exudado nulo, requiere combinarse con hidrogel o suero para activarse en la herida seca.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_cadexomer_dry))
         }
 
         if (families.contains("Compresión Bicomponente")) {
-            alerts.add("Precaución: Compresión incluida en la recomendación. No aplicar sin un ITB documentado en rango seguro.")
+            alerts.add(SafetyAlert(AlertSeverity.CRITICAL, R.string.sa_compression))
         }
 
         return alerts
@@ -225,22 +226,22 @@ class RulesEngine {
      * - Cadexómero yodado ante patología tiroidea.
      */
     fun filterProductsByPatientSafety(products: List<ApositoEntity>, state: WizardState): SafetyFilterResult {
-        val alerts = mutableListOf<String>()
+        val alerts = mutableListOf<SafetyAlert>()
         var result = products
 
         if (!state.selectedInfeccion) {
             val removed = result.filter { isTopicalAntibiotic(it) }
             if (removed.isNotEmpty()) {
                 result = result - removed.toSet()
-                alerts.add("Info: Se han omitido antibióticos tópicos (${removed.joinToString { it.nombreComercial }}) porque no hay signos de infección; su uso rutinario favorece resistencias.")
+                alerts.add(SafetyAlert(AlertSeverity.INFO, R.string.sa_antibiotics, listOf(removed.joinToString { it.nombreComercial })))
             }
         }
 
         val allergies = normalize(state.patientAllergies)
         val history = normalize(state.patientHistory)
-        val excluded = linkedMapOf<String, MutableList<String>>()
+        val excluded = linkedMapOf<Int, MutableList<String>>()
 
-        fun exclude(reason: String, predicate: (ApositoEntity) -> Boolean) {
+        fun exclude(reason: Int, predicate: (ApositoEntity) -> Boolean) {
             val removed = result.filter(predicate)
             if (removed.isNotEmpty()) {
                 result = result - removed.toSet()
@@ -252,43 +253,43 @@ class RulesEngine {
 
         if (allergies.isNotBlank()) {
             if (has(allergies, "yod", "iod", "povidona", "betadin")) {
-                exclude("alergia al yodo") { it.familiaGenerica == "Cadexómero Yodado" || normalize(it.descripcion).contains("yodo") }
+                exclude(R.string.reason_iodine) { it.familiaGenerica == "Cadexómero Yodado" || normalize(it.descripcion).contains("yodo") }
             }
             if (has(allergies, "plata", "silver", "argent")) {
-                exclude("alergia a la plata") { containsSilver(it) }
+                exclude(R.string.reason_silver) { containsSilver(it) }
             }
             if (has(allergies, "sulf")) {
-                exclude("alergia a sulfamidas") { normalize(it.descripcion).contains("sulfadiazina") }
+                exclude(R.string.reason_sulfa) { normalize(it.descripcion).contains("sulfadiazina") }
             }
             if (has(allergies, "neomicin", "aminogluc")) {
-                exclude("alergia a neomicina/aminoglucósidos") { normalize(it.descripcion).contains("neomicina") }
+                exclude(R.string.reason_neomycin) { normalize(it.descripcion).contains("neomicina") }
             }
             if (has(allergies, "fusid")) {
-                exclude("alergia al ácido fusídico") { normalize(it.descripcion).contains("fusid") }
+                exclude(R.string.reason_fusidic) { normalize(it.descripcion).contains("fusid") }
             }
             if (has(allergies, "nitrofur", "furacin")) {
-                exclude("alergia a nitrofuranos") { normalize(it.descripcion).contains("nitrofura") }
+                exclude(R.string.reason_nitrofuran) { normalize(it.descripcion).contains("nitrofura") }
             }
             if (has(allergies, "colagenasa")) {
-                exclude("alergia a la colagenasa") { normalize(it.descripcion).contains("colagenasa") || normalize(it.nombreComercial).contains("colagenasa") }
+                exclude(R.string.reason_collagenase) { normalize(it.descripcion).contains("colagenasa") || normalize(it.nombreComercial).contains("colagenasa") }
             }
             if (has(allergies, "miel", "abeja", "propoleo", "honey")) {
-                exclude("alergia a la miel/productos apícolas") { it.familiaGenerica == "Miel Médica" }
+                exclude(R.string.reason_honey) { it.familiaGenerica == "Miel Médica" }
             }
             if (has(allergies, "polihexanida", "phmb", "prontosan")) {
-                exclude("alergia a polihexanida (PHMB)") { normalize(it.descripcion).contains("polihexanida") }
+                exclude(R.string.reason_phmb) { normalize(it.descripcion).contains("polihexanida") }
             }
         }
 
         if (has(history, "tiroid", "tirox", "metimazol", "carbimazol", "graves", "hashimoto", "bocio")) {
-            exclude("patología tiroidea (yodo)") { it.familiaGenerica == "Cadexómero Yodado" }
+            exclude(R.string.reason_thyroid) { it.familiaGenerica == "Cadexómero Yodado" }
         }
 
         excluded.forEach { (reason, names) ->
-            alerts.add("Alerta de Alergia: Excluidos por $reason: ${names.distinct().joinToString()}.")
+            alerts.add(SafetyAlert(AlertSeverity.CRITICAL, R.string.sa_excluded, listOf(ResArg(reason), names.distinct().joinToString())))
         }
         if (state.patientAllergies.isNotBlank()) {
-            alerts.add("Recordatorio: Alergias registradas del paciente: «${state.patientAllergies.trim()}». Verifique la composición de cada producto antes de aplicarlo.")
+            alerts.add(SafetyAlert(AlertSeverity.WARNING, R.string.sa_allergy_reminder, listOf(state.patientAllergies.trim())))
         }
 
         return SafetyFilterResult(result, alerts)

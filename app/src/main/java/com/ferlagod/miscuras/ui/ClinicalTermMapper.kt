@@ -69,9 +69,60 @@ object ClinicalTermMapper {
             "Candida albicans" -> context.getString(R.string.germ_candida)
             "Acinetobacter" -> context.getString(R.string.germ_acinetobacter)
             "Biofilm complejo" -> context.getString(R.string.germ_biofilm)
+            "Espuma Poliuretano" -> context.getString(R.string.fam_foam)
+            "Hidrofibra" -> context.getString(R.string.fam_hydrofiber)
+            "Plata" -> context.getString(R.string.fam_silver)
+            "Malla Plata" -> context.getString(R.string.fam_silver_mesh)
+            "Carbón y plata" -> context.getString(R.string.fam_charcoal_silver)
+            "Carbon" -> context.getString(R.string.fam_charcoal)
+            "Alginato" -> context.getString(R.string.fam_alginate)
+            "Malla Silicona" -> context.getString(R.string.fam_silicone_mesh)
+            "Hidrocoloide" -> context.getString(R.string.fam_hydrocolloid)
+            "Hidrogel" -> context.getString(R.string.fam_hydrogel)
+            "Acidos Grasos Hiperoxigenados" -> context.getString(R.string.fam_ahgo)
+            "Desbridante Enzimatico" -> context.getString(R.string.fam_enzymatic)
+            "Desbridamiento Mecanico" -> context.getString(R.string.fam_mechanical)
+            "Pomada" -> context.getString(R.string.fam_ointment)
+            "Limpieza de heridas" -> context.getString(R.string.fam_cleansing)
+            "Protector Cutaneo" -> context.getString(R.string.fam_skin_protector)
+            "Superabsorbente" -> context.getString(R.string.fam_superabsorbent)
+            "Colágeno" -> context.getString(R.string.fam_collagen)
+            "Cadexómero Yodado" -> context.getString(R.string.fam_cadexomer)
+            "Alginogel" -> context.getString(R.string.fam_alginogel)
+            "Malla DACC" -> context.getString(R.string.fam_dacc)
+            "Modulador de Proteasas" -> context.getString(R.string.fam_protease)
+            "Compresión Bicomponente" -> context.getString(R.string.fam_compression)
+            "TPN" -> context.getString(R.string.fam_npwt)
+            "Oxigenacion Topica" -> context.getString(R.string.fam_oxygen)
+            "Miel Médica" -> context.getString(R.string.fam_honey)
+            "No Aplica" -> context.getString(R.string.fam_none)
+            "Cada 24 horas (exudado alto e infección activa)." -> context.getString(R.string.freq_24)
+            "Cada 24-48 horas (vigilar signos de infección local)." -> context.getString(R.string.freq_24_48)
+            "Cada 48 horas (riesgo de saturación y maceración)." -> context.getString(R.string.freq_48)
+            "Revisión por turno (8-12 horas) y reaplicación de ácidos grasos." -> context.getString(R.string.freq_shift)
+            "Cada 5-7 días (favorecer reposo del tejido neoformado)." -> context.getString(R.string.freq_5_7d)
+            "Cada 3-4 días." -> context.getString(R.string.freq_3_4d)
+            "Cada 48-72 horas (según saturación del apósito secundario)." -> context.getString(R.string.freq_48_72)
             else -> term
         }
     }
+
+    private const val TREATMENT_SEPARATOR = "Pauta recomendada:"
+
+    /** Separa las familias guardadas. Antes se unían con " y ", que choca con «Carbón y plata». */
+    fun splitFamilies(families: String): List<String> =
+        families.replace("Carbón y plata", "\u0000")
+            .split(", ", " y ")
+            .map { it.replace("\u0000", "Carbón y plata").trim() }
+            .filter { it.isNotEmpty() }
+
+    fun translateFamilies(families: String, context: Context): String =
+        splitFamilies(families).joinToString(", ") { translateClinicalTerm(it, context) }
+
+    /** Tratamiento guardado (siempre en español) → (familias, pauta) en el idioma de la interfaz. */
+    fun translateTreatment(stored: String, context: Context): Pair<String, String> =
+        translateFamilies(stored.substringBefore(TREATMENT_SEPARATOR).trim(), context) to
+            translateClinicalTerm(stored.substringAfter(TREATMENT_SEPARATOR, ""), context)
 
     /**
      * Convierte un término traducido al término de BD buscando SOLO entre las opciones de su

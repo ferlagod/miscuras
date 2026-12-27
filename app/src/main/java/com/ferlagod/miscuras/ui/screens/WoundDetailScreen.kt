@@ -673,8 +673,10 @@ private fun TimelineEvaluationItem(
 
                 // Treatment
                 Spacer(modifier = Modifier.height(8.dp))
+                val (families, schedule) = com.ferlagod.miscuras.ui.ClinicalTermMapper.translateTreatment(eval.recommendedTreatment, chipContext)
                 Text(
-                    text = String.format(stringResource(R.string.eval_treatment_format), eval.recommendedTreatment),
+                    text = stringResource(R.string.eval_treatment_format, families) +
+                        if (schedule.isNotBlank()) "\n" + stringResource(R.string.frequency_format, schedule) else "",
                     fontWeight = FontWeight.Medium,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface

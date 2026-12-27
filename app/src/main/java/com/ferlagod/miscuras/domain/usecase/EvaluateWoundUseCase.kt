@@ -19,7 +19,10 @@ package com.ferlagod.miscuras.domain.usecase
 
 import com.ferlagod.miscuras.data.entities.ApositoEntity
 import com.ferlagod.miscuras.data.repository.ApositosRepository
+import com.ferlagod.miscuras.R
+import com.ferlagod.miscuras.domain.rules.AlertSeverity
 import com.ferlagod.miscuras.domain.rules.RulesEngine
+import com.ferlagod.miscuras.domain.rules.SafetyAlert
 import com.ferlagod.miscuras.network.AsistenteIA
 import com.ferlagod.miscuras.ui.WizardState
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +37,7 @@ data class EvaluationResult(
     val cureFrequency: String?,
     val cureIntervalHours: Int? = null,
     val productos: List<ApositoEntity>,
-    val safetyAlerts: List<String>
+    val safetyAlerts: List<SafetyAlert>
 )
 
 /**
@@ -102,7 +105,7 @@ class EvaluateWoundUseCase(
                 }.take(3) // Tomar los 3 más grandes
 
                 if (productos.isNotEmpty()) {
-                    alerts.add("Aviso: Las dimensiones de la herida superan el apósito máximo disponible. Considere utilizar múltiples apósitos solapados.")
+                    alerts.add(SafetyAlert(AlertSeverity.INFO, R.string.sa_oversize))
                 }
             }
 
@@ -131,8 +134,8 @@ class EvaluateWoundUseCase(
         return bytes.joinToString("") { "%02x".format(it) }
     }
 
-    suspend fun getAiExplanation(state: WizardState, familiaFormateada: String): String? = withContext(Dispatchers.IO) {
-        val rawKey = "v2|${state.selectedEtiology}|${state.selectedLecho}|${state.selectedExudado}|${state.selectedExudateType}|${state.selectedInfeccion}|${state.infectionGerm}|${state.woundLength}|${state.woundWidth}|${state.woundDepth}|${state.hasCavitation}|${state.cavitationDetails}|${state.selectedBordes}|${state.selectedPerilesional}|${familiaFormateada}|${state.painLevel.toInt()}|${state.specialLocation}"
+    suspend fun getAiExplanation(state: WizardState, familiaFormateada: String, language: String): String? = withContext(Dispatchers.IO) {
+        val rawKey = "v3|$language|${state.selectedEtiology}|${state.selectedLecho}|${state.selectedExudado}|${state.selectedExudateType}|${state.selectedInfeccion}|${state.infectionGerm}|${state.woundLength}|${state.woundWidth}|${state.woundDepth}|${state.hasCavitation}|${state.cavitationDetails}|${state.selectedBordes}|${state.selectedPerilesional}|${familiaFormateada}|${state.painLevel.toInt()}|${state.specialLocation}"
         val cacheKey = rawKey.sha256()
         val cachedResponse = repository.getCachedAiResponse(cacheKey)
 
@@ -156,7 +159,8 @@ class EvaluateWoundUseCase(
             zonaEspecial = state.specialLocation,
             pielPerilesional = state.selectedPerilesional,
             recomendacionBD = familiaFormateada,
-            dolor = state.painLevel.toInt()
+            dolor = state.painLevel.toInt(),
+            idioma = language
         )
         
         // Solo se cachean respuestas reales de la IA: el texto de contingencia offline no debe

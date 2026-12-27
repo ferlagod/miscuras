@@ -1532,7 +1532,7 @@ private fun ResultsContent(
                 // Familia recomendada
                 item {
                     RecommendedFamilyCard(
-                        familia = evaluationState.familiaRecomendada ?: "",
+                        familia = ClinicalTermMapper.translateFamilies(evaluationState.familiaRecomendada ?: "", context),
                         )
                 }
 
@@ -1541,7 +1541,7 @@ private fun ResultsContent(
                     item {
                         Spacer(modifier = Modifier.height(8.dp))
                         FrequencyCard(
-                            frequency = evaluationState.cureFrequency
+                            frequency = ClinicalTermMapper.translateClinicalTerm(evaluationState.cureFrequency, context)
                         )
                     }
                 }
@@ -1584,7 +1584,7 @@ private fun ResultsContent(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "$familia (${productosDeFamilia.size})",
+                                    text = "${ClinicalTermMapper.translateClinicalTerm(familia, context)} (${productosDeFamilia.size})",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -1655,7 +1655,7 @@ private fun ResultsContent(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "$familia (${productosDeFamilia.size})",
+                                    text = "${ClinicalTermMapper.translateClinicalTerm(familia, context)} (${productosDeFamilia.size})",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -3295,7 +3295,7 @@ private fun GermSelectorCard(
 // COMPONENTE — AI Response Card
 // ============================================================
 @Composable
-private fun SafetyAlertsCard(alerts: List<String>) {
+private fun SafetyAlertsCard(alerts: List<com.ferlagod.miscuras.domain.rules.SafetyAlert>) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -3329,7 +3329,7 @@ private fun SafetyAlertsCard(alerts: List<String>) {
                         modifier = Modifier.padding(end = 8.dp)
                     )
                     Text(
-                        text = alert,
+                        text = alert.text(LocalContext.current),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )

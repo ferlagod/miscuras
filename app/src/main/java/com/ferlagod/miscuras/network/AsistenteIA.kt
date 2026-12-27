@@ -85,7 +85,8 @@ object AsistenteIA {
         zonaEspecial: String,
         pielPerilesional: String,
         recomendacionBD: String,
-        dolor: Int
+        dolor: Int,
+        idioma: String
     ): Pair<String, Boolean> {
         val infText = if (infeccion) "Sí (Germen: $germen)" else "No"
         val depthStr = if (tamanoProfundidad.isNotEmpty()) " x $tamanoProfundidad" else ""
@@ -108,6 +109,7 @@ object AsistenteIA {
             Instrucciones:
             Basándote en estos valores y el acrónimo TIMERS, justifica brevemente por qué el tratamiento ($recomendacionBD) es adecuado.
             Asegúrate de justificar el tratamiento en base a TODO el cuadro clínico, en especial prestando atención al tipo de exudado ($tipoExudado), el estado de la piel perilesional ($pielPerilesional) para recomendar protección si es necesario, la presencia de infección, el germen ($germen) y el nivel de dolor ($dolor/10). Presta atención si la ubicación es en zonas especiales como talón o sacro ($zonaEspecial) para recomendar apósitos específicos de descarga. Si hay cavitación o profundidad ($cavitacionText), destaca la necesidad de rellenar el espacio muerto. Si el dolor es elevado (>= 4), destaca la importancia de terapias atraumáticas.
+            Redacta los tres textos en ${when (idioma) { "en" -> "inglés"; "pt" -> "portugués de Portugal"; else -> "español" }}.
             Devuelve un JSON estrictamente con los campos objetivo_time, justificacion_aposito, consejo_clinico.
         """.trimIndent()
 
