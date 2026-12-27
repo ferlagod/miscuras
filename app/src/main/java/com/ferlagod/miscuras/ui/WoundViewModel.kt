@@ -769,7 +769,8 @@ class WoundViewModel(
                 selectedProducts = eval.selectedTreatmentProducts.joinToString(","),
                 cureIntervalHours = eval.cureIntervalHours,
                 bradenScore = eval.bradenScore,
-                resvechScore = eval.resvechScore
+                resvechScore = eval.resvechScore,
+                specialLocation = wizard.specialLocation
             )
             patientDao.insertEvaluation(evaluation)
             _evaluationState.update { it.copy(isSaved = true) }
@@ -845,7 +846,8 @@ class WoundViewModel(
                             woundWidth = latestEval.width,
                             woundDepth = latestEval.depth,
                             hasCavitation = latestEval.hasCavitation,
-                            cavitationDetails = latestEval.cavitationDetails
+                            cavitationDetails = latestEval.cavitationDetails,
+                            specialLocation = latestEval.specialLocation ?: "Ninguno"
                         )
                     }
                     baseline = _wizardState.value
