@@ -68,6 +68,9 @@ data class WizardState(
     val selectedPerilesional: String = "",
     val painLevel: Float = 0f,
     val photoPath: String? = null,
+    val notes: String = "",
+    /** Fecha de la cura si no es la actual (cura registrada más tarde o evaluación editada). */
+    val evaluationDate: Long? = null,
     // Datos del paciente relevantes para la seguridad (vacíos en evaluación rápida)
     val patientAllergies: String = "",
     val patientHistory: String = ""
@@ -102,6 +105,8 @@ data class WizardState(
         putString("perilesional", selectedPerilesional)
         putFloat("pain", painLevel)
         putString("photo", photoPath)
+        putString("notes", notes)
+        evaluationDate?.let { putLong("date", it) }
     }
 
     companion object {
@@ -125,7 +130,9 @@ data class WizardState(
                 selectedBordes = b.getString("bordes", d.selectedBordes),
                 selectedPerilesional = b.getString("perilesional", d.selectedPerilesional),
                 painLevel = b.getFloat("pain", d.painLevel),
-                photoPath = b.getString("photo")
+                photoPath = b.getString("photo"),
+                notes = b.getString("notes", d.notes),
+                evaluationDate = if (b.containsKey("date")) b.getLong("date") else null
             )
         }
     }
@@ -154,7 +161,11 @@ data class EvaluationState(
     val safetyAlerts: List<com.ferlagod.miscuras.domain.rules.SafetyAlert> = emptyList(),
     val aiResponse: String? = null,
     val isAiLoading: Boolean = false,
-    val aiFailed: Boolean = false
+    val aiFailed: Boolean = false,
+    /** Fecha de la evaluación anterior de la que se han copiado los datos. */
+    val copiedFrom: Long? = null,
+    /** Evaluación guardada que se está corrigiendo (null si es nueva). */
+    val editingId: Long? = null
 )
 
 /**
@@ -223,7 +234,10 @@ class WoundViewModel(
             activeWoundId = savedState.get<Long>(KEY_WOUND_ID)
             _evaluationState.value = EvaluationState(
                 bradenScore = savedState.get<Int>(KEY_BRADEN),
-                resvechScore = savedState.get<Int>(KEY_RESVECH)
+                resvechScore = savedState.get<Int>(KEY_RESVECH),
+                selectedTreatmentProducts = savedState.get<ArrayList<String>>(KEY_PRODUCTS)?.toSet().orEmpty(),
+                copiedFrom = savedState.get<Long>(KEY_COPIED_FROM),
+                editingId = savedState.get<Long>(KEY_EDITING)
             )
             viewModelScope.launch(Dispatchers.IO) { refreshPatientSafetyData() }
         }
@@ -234,6 +248,9 @@ class WoundViewModel(
             _evaluationState.collect {
                 savedState[KEY_BRADEN] = it.bradenScore
                 savedState[KEY_RESVECH] = it.resvechScore
+                savedState[KEY_PRODUCTS] = ArrayList(it.selectedTreatmentProducts)
+                savedState[KEY_COPIED_FROM] = it.copiedFrom
+                savedState[KEY_EDITING] = it.editingId
             }
         }
         viewModelScope.launch(Dispatchers.IO) {
@@ -257,11 +274,14 @@ class WoundViewModel(
 
     /** Datos con los que se abrió la evaluación, para detectar cambios sin guardar. */
     private var baseline: WizardState = WizardState()
+    private var baselineScores: Pair<Int?, Int?> = null to null
+    private var baselineProducts: Set<String> = emptySet()
 
     /** Indica si se perdería algo al salir de la evaluación sin guardar. */
     fun hasUnsavedChanges(): Boolean {
         val eval = _evaluationState.value
-        if (eval.bradenScore != null || eval.resvechScore != null || pendingPhotoPath != null) return true
+        if ((eval.bradenScore to eval.resvechScore) != baselineScores || pendingPhotoPath != null) return true
+        if (eval.showResults && eval.selectedTreatmentProducts != baselineProducts) return true
         if (restoredFromProcessDeath) return true
         val base = baseline
         val w = _wizardState.value
@@ -291,6 +311,9 @@ class WoundViewModel(
         private const val KEY_WOUND_ID = "wound_id"
         private const val KEY_BRADEN = "braden"
         private const val KEY_RESVECH = "resvech"
+        private const val KEY_PRODUCTS = "products"
+        private const val KEY_COPIED_FROM = "copied_from"
+        private const val KEY_EDITING = "editing_id"
 
         val opcionesEtiologia = listOf("Indeterminada", "Pie Diabético", "Quemadura", "Quirúrgica", "Traumática", "UPP", "Úlcera Arterial", "Úlcera Venosa")
         val opcionesLecho = listOf("Necrosis", "Esfacelo", "Granulación", "Epitelización", "Piel Intacta (Prevención)")
@@ -456,6 +479,15 @@ class WoundViewModel(
 
     fun hideBraden() {
         _configState.update { it.copy(showBraden = false) }
+    }
+
+    fun onNotesChanged(notes: String) {
+        _wizardState.update { it.copy(notes = notes) }
+    }
+
+    /** null = ahora. Nunca se admite una fecha futura: falsearía el aviso de la próxima cura. */
+    fun onEvaluationDateChanged(date: Long?) {
+        _wizardState.update { it.copy(evaluationDate = date?.coerceAtMost(System.currentTimeMillis())) }
     }
 
     fun onPainLevelChanged(pain: Float) {
@@ -747,8 +779,13 @@ class WoundViewModel(
         // La foto pasa a pertenecer a la evaluación guardada: ya no se debe borrar como huérfana
         pendingPhotoPath = null
         saveJob = viewModelScope.launch(Dispatchers.IO) {
+            // Al corregir una evaluación se conservan su id y, si no se cambia, su fecha y explicación
+            val original = eval.editingId?.let { patientDao.getEvaluationById(it) }
+            val treatment = "${eval.familiaRecomendada ?: ""}\n\nPauta recomendada: ${eval.cureFrequency ?: ""}"
             val evaluation = EvaluationEntity(
-                woundId = woundId,
+                id = original?.id ?: 0,
+                woundId = original?.woundId ?: woundId,
+                timestamp = wizard.evaluationDate ?: original?.timestamp ?: System.currentTimeMillis(),
                 length = wizard.woundLength,
                 width = wizard.woundWidth,
                 depth = wizard.woundDepth,
@@ -763,16 +800,25 @@ class WoundViewModel(
                 painLevel = wizard.painLevel,
                 edges = wizard.selectedBordes,
                 perilesional = wizard.selectedPerilesional,
-                recommendedTreatment = "${eval.familiaRecomendada ?: ""}\n\nPauta recomendada: ${eval.cureFrequency ?: ""}",
-                aiExplanation = eval.aiResponse ?: "",
+                recommendedTreatment = treatment,
+                aiExplanation = eval.aiResponse ?: original?.aiExplanation?.takeIf { original.recommendedTreatment == treatment } ?: "",
                 photoPath = wizard.photoPath,
                 selectedProducts = eval.selectedTreatmentProducts.joinToString(","),
                 cureIntervalHours = eval.cureIntervalHours,
                 bradenScore = eval.bradenScore,
                 resvechScore = eval.resvechScore,
-                specialLocation = wizard.specialLocation
+                specialLocation = wizard.specialLocation,
+                notes = wizard.notes.trim().ifEmpty { null }
             )
-            patientDao.insertEvaluation(evaluation)
+            if (original != null) {
+                patientDao.updateEvaluation(evaluation)
+                // La foto sustituida se borra solo cuando el cambio ya está guardado
+                original.photoPath?.takeIf { it != evaluation.photoPath }?.let { old ->
+                    try { java.io.File(old).delete() } catch (e: Exception) { e.printStackTrace() }
+                }
+            } else {
+                patientDao.insertEvaluation(evaluation)
+            }
             _evaluationState.update { it.copy(isSaved = true) }
         }
     }
@@ -802,7 +848,49 @@ class WoundViewModel(
         super.onCleared()
     }
 
-    fun resetWizard(woundId: Long = -1L) {
+    /** Copia los datos clínicos de una evaluación guardada al asistente. */
+    private fun WizardState.withClinicalData(e: EvaluationEntity) = copy(
+        selectedEtiology = e.etiology,
+        selectedLecho = e.bedState,
+        selectedExudado = e.exudateLevel,
+        selectedExudateType = e.exudateType,
+        selectedInfeccion = e.infection,
+        infectionGerm = e.infectionGerm,
+        painLevel = e.painLevel,
+        selectedBordes = e.edges,
+        selectedPerilesional = e.perilesional,
+        woundLength = e.length,
+        woundWidth = e.width,
+        woundDepth = e.depth,
+        hasCavitation = e.hasCavitation,
+        cavitationDetails = e.cavitationDetails,
+        specialLocation = e.specialLocation ?: "Ninguno"
+    )
+
+    private fun productsOf(e: EvaluationEntity): Set<String> =
+        e.selectedProducts.orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+
+    /** Abre una evaluación guardada para corregirla. */
+    fun editEvaluation(evaluation: EvaluationEntity) {
+        resetWizard(evaluation.woundId, copyLatest = false)
+        _wizardState.value = WizardState().withClinicalData(evaluation).copy(
+            photoPath = evaluation.photoPath,
+            notes = evaluation.notes.orEmpty(),
+            evaluationDate = evaluation.timestamp
+        )
+        baseline = _wizardState.value
+        baselineScores = evaluation.bradenScore to evaluation.resvechScore
+        baselineProducts = productsOf(evaluation)
+        _evaluationState.value = EvaluationState(
+            bradenScore = evaluation.bradenScore,
+            resvechScore = evaluation.resvechScore,
+            selectedTreatmentProducts = baselineProducts,
+            editingId = evaluation.id
+        )
+        viewModelScope.launch(Dispatchers.IO) { refreshPatientSafetyData() }
+    }
+
+    fun resetWizard(woundId: Long = -1L, copyLatest: Boolean = true) {
         val currentLang = _configState.value.currentLanguage
         val currentTheme = _configState.value.currentTheme
         val seenDisclaimer = _configState.value.hasSeenDisclaimer
@@ -813,6 +901,8 @@ class WoundViewModel(
         activeWoundId = woundId.takeIf { it != -1L }
         savedState[KEY_WOUND_ID] = activeWoundId
         baseline = WizardState()
+        baselineScores = null to null
+        baselineProducts = emptySet()
         restoredFromProcessDeath = false
         _wizardState.value = WizardState()
         _evaluationState.value = EvaluationState()
@@ -824,31 +914,19 @@ class WoundViewModel(
             showSplash = false
         )
 
-        if (woundId != -1L) {
+        if (woundId != -1L && copyLatest) {
             viewModelScope.launch(Dispatchers.IO) {
                 // Alergias y antecedentes del paciente para el filtrado de seguridad
                 refreshPatientSafetyData()
 
                 val latestEval = patientDao.getLatestEvaluationForWound(woundId)
                 if (latestEval != null) {
-                    _wizardState.update {
-                        it.copy(
-                            selectedEtiology = latestEval.etiology,
-                            selectedLecho = latestEval.bedState,
-                            selectedExudado = latestEval.exudateLevel,
-                            selectedExudateType = latestEval.exudateType,
-                            selectedInfeccion = latestEval.infection,
-                            infectionGerm = latestEval.infectionGerm,
-                            painLevel = latestEval.painLevel,
-                            selectedBordes = latestEval.edges,
-                            selectedPerilesional = latestEval.perilesional,
-                            woundLength = latestEval.length,
-                            woundWidth = latestEval.width,
-                            woundDepth = latestEval.depth,
-                            hasCavitation = latestEval.hasCavitation,
-                            cavitationDetails = latestEval.cavitationDetails,
-                            specialLocation = latestEval.specialLocation ?: "Ninguno"
-                        )
+                    // Si mientras tanto se abrió otra herida, no mezclar datos
+                    if (activeWoundId != woundId) return@launch
+                    _wizardState.update { it.withClinicalData(latestEval) }
+                    baselineProducts = productsOf(latestEval)
+                    _evaluationState.update {
+                        it.copy(copiedFrom = latestEval.timestamp, selectedTreatmentProducts = baselineProducts)
                     }
                     baseline = _wizardState.value
                 }

@@ -617,4 +617,18 @@
     <string name="why_other">Indicada para este lecho y exudado.</string>
     <string name="families_top_title">Por dónde empezar</string>
     <string name="families_more_format">Otras familias indicadas (%1$d)</string>
+    <string name="notes_label">Notas de la cura</string>
+    <string name="notes_hint">Observaciones, material usado, tolerancia…</string>
+    <string name="eval_date_label">Fecha y hora de la cura</string>
+    <string name="eval_date_now">Ahora</string>
+    <string name="eval_date_change">Cambiar</string>
+    <string name="eval_date_next">Siguiente</string>
+    <string name="eval_date_ok">Aceptar</string>
+    <string name="eval_date_future">La fecha no puede ser futura.</string>
+    <string name="save_changes_button">Guardar cambios</string>
+    <string name="cd_edit_eval">Editar evaluación</string>
+    <string name="eval_editing_banner">Editando la evaluación del %1$s</string>
+    <string name="copied_banner_title">Datos copiados de la evaluación del %1$s</string>
+    <string name="copied_banner_text">Revisa lo que haya cambiado. Si la herida sigue igual, ve directamente al resultado.</string>
+    <string name="copied_banner_button">Ver resultado</string>
 </resources>

@@ -77,6 +77,7 @@ fun WoundDetailScreen(
     patientViewModel: PatientViewModel,
     onBackClick: () -> Unit,
     onNewEvaluationClick: (Long) -> Unit,
+    onEditEvaluationClick: (EvaluationEntity) -> Unit = {},
     pdfReportService: PdfReportService = koinInject()
 ) {
     val currentWoundState by patientViewModel.currentWound.collectAsState()
@@ -309,6 +310,7 @@ fun WoundDetailScreen(
                             eval = eval,
                             isFirst = index == 0,
                             isLast = index == reversedEvals.lastIndex,
+                            onEditClick = { onEditEvaluationClick(eval) },
                             onDeleteClick = { evalToDelete = eval }
                         )
                     }
@@ -494,6 +496,7 @@ private fun TimelineEvaluationItem(
     eval: EvaluationEntity,
     isFirst: Boolean,
     isLast: Boolean,
+    onEditClick: () -> Unit,
     onDeleteClick: (() -> Unit)? = null
 ) {
     val dateStr = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(eval.timestamp))
@@ -596,10 +599,18 @@ private fun TimelineEvaluationItem(
 
                     Spacer(modifier = Modifier.weight(1f))
 
+                    IconButton(onClick = onEditClick, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = stringResource(R.string.cd_edit_eval),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     if (onDeleteClick != null) {
                         IconButton(
                             onClick = onDeleteClick,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.DeleteOutline,

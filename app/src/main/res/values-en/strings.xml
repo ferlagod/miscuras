@@ -617,4 +617,18 @@
     <string name="why_other">Indicated for this bed and exudate.</string>
     <string name="families_top_title">Where to start</string>
     <string name="families_more_format">Other suitable families (%1$d)</string>
+    <string name="notes_label">Wound care notes</string>
+    <string name="notes_hint">Observations, materials used, tolerance…</string>
+    <string name="eval_date_label">Date and time of care</string>
+    <string name="eval_date_now">Now</string>
+    <string name="eval_date_change">Change</string>
+    <string name="eval_date_next">Next</string>
+    <string name="eval_date_ok">OK</string>
+    <string name="eval_date_future">The date cannot be in the future.</string>
+    <string name="save_changes_button">Save changes</string>
+    <string name="cd_edit_eval">Edit assessment</string>
+    <string name="eval_editing_banner">Editing the assessment of %1$s</string>
+    <string name="copied_banner_title">Data copied from the assessment of %1$s</string>
+    <string name="copied_banner_text">Review anything that has changed. If the wound is the same, go straight to the result.</string>
+    <string name="copied_banner_button">See result</string>
 </resources>

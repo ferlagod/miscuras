@@ -357,7 +357,9 @@ fun WoundScreen(
                     onEditStep = { step -> viewModel.goToStep(step) },
                     onOpenBraden = { viewModel.showBraden() },
                     onOpenResvech = { viewModel.showResvech() },
-                    onRequestAi = { viewModel.requestAiExplanation() }
+                    onRequestAi = { viewModel.requestAiExplanation() },
+                    onDateChanged = { viewModel.onEvaluationDateChanged(it) },
+                    onNotesChanged = { viewModel.onNotesChanged(it) }
                 )
             }
             ScreenState.Glossary -> {
@@ -750,6 +752,9 @@ private fun SelectionContent(
                     item(key = "allergy_banner") {
                         com.ferlagod.miscuras.ui.components.AllergyBanner(wizardState.patientAllergies)
                     }
+                }
+                if (step == com.ferlagod.miscuras.ui.WizardStep.ETIOLOGY) {
+                    if (evaluationState.copiedFrom != null || evaluationState.editingId != null) item(key = "origin_banner") { EvaluationOriginBanner(wizardState, evaluationState, onFindApositoClick) }
                 }
                 when (step) {
                     com.ferlagod.miscuras.ui.WizardStep.ETIOLOGY -> {
@@ -1308,7 +1313,9 @@ private fun ResultsContent(
     onEditStep: (com.ferlagod.miscuras.ui.WizardStep) -> Unit = {},
     onOpenBraden: () -> Unit = {},
     onOpenResvech: () -> Unit = {},
-    onRequestAi: () -> Unit = {}
+    onRequestAi: () -> Unit = {},
+    onDateChanged: (Long?) -> Unit = {},
+    onNotesChanged: (String) -> Unit = {}
 ) {
     var selectedProduct by remember { mutableStateOf<ApositoEntity?>(null) }
 
@@ -1448,7 +1455,7 @@ private fun ResultsContent(
                         Spacer(modifier = Modifier.width(8.dp))
                         val selected = evaluationState.selectedTreatmentProducts.size
                         Text(
-                            stringResource(R.string.save_evaluation_button) + if (selected > 0) " ($selected)" else "",
+                            stringResource(if (evaluationState.editingId != null) R.string.save_changes_button else R.string.save_evaluation_button) + if (selected > 0) " ($selected)" else "",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )
                     }
@@ -1814,6 +1821,16 @@ private fun ResultsContent(
                             }
                         }
                     }
+                }
+
+                // Fecha y notas de la cura
+                if (onSaveEvaluation != null) item {
+                    EvaluationDateAndNotes(
+                        date = wizardState.evaluationDate,
+                        notes = wizardState.notes,
+                        onDateChanged = onDateChanged,
+                        onNotesChanged = onNotesChanged
+                    )
                 }
 
                 // Botón para sugerir producto
@@ -3304,6 +3321,118 @@ private fun GermSelectorCard(
 // ============================================================
 // COMPONENTE — AI Response Card
 // ============================================================
+/** Avisa de que los datos vienen de otra evaluación y permite ir directamente al resultado. */
+@Composable
+private fun EvaluationOriginBanner(wizardState: WizardState, evaluationState: EvaluationState, onSeeResult: () -> Unit) {
+    val editing = evaluationState.editingId != null
+    val date = (if (editing) wizardState.evaluationDate else evaluationState.copiedFrom) ?: return
+    val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(date))
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                stringResource(if (editing) R.string.eval_editing_banner else R.string.copied_banner_title, dateStr),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            if (!editing) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(stringResource(R.string.copied_banner_text), style = MaterialTheme.typography.bodyMedium)
+            }
+            TextButton(
+                onClick = onSeeResult,
+                enabled = wizardState.isComplete && !evaluationState.isLoading,
+                modifier = Modifier.align(Alignment.End)
+            ) { Text(stringResource(R.string.copied_banner_button), fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+/** Fecha de la cura (por defecto, ahora) y observaciones libres. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EvaluationDateAndNotes(
+    date: Long?,
+    notes: String,
+    onDateChanged: (Long?) -> Unit,
+    onNotesChanged: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var pickingDate by rememberSaveable { mutableStateOf(false) }
+    var pickedDay by rememberSaveable { mutableStateOf<Long?>(null) } // medianoche UTC del día elegido
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.eval_date_label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    date?.let { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(it)) } ?: stringResource(R.string.eval_date_now),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = { pickingDate = true }) { Text(stringResource(R.string.eval_date_change)) }
+        }
+        OutlinedTextField(
+            value = notes,
+            onValueChange = onNotesChanged,
+            label = { Text(stringResource(R.string.notes_label)) },
+            placeholder = { Text(stringResource(R.string.notes_hint)) },
+            minLines = 3,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+
+    // El selector de fecha trabaja en UTC: el día elegido se combina después con la hora local
+    val current = remember(date, pickingDate) { java.util.Calendar.getInstance().apply { date?.let { timeInMillis = it } } }
+    if (pickingDate) {
+        val utcDay = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).run {
+            clear()
+            set(current.get(java.util.Calendar.YEAR), current.get(java.util.Calendar.MONTH), current.get(java.util.Calendar.DAY_OF_MONTH))
+            timeInMillis
+        }
+        val state = rememberDatePickerState(initialSelectedDateMillis = utcDay)
+        DatePickerDialog(
+            onDismissRequest = { pickingDate = false },
+            confirmButton = {
+                TextButton(onClick = { pickedDay = state.selectedDateMillis; pickingDate = false }) { Text(stringResource(R.string.eval_date_next)) }
+            },
+            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text(stringResource(R.string.cancel_button)) } }
+        ) { DatePicker(state = state) }
+    }
+    pickedDay?.let { day ->
+        val time = rememberTimePickerState(current.get(java.util.Calendar.HOUR_OF_DAY), current.get(java.util.Calendar.MINUTE), is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { pickedDay = null },
+            text = { TimePicker(state = time) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val utc = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = day }
+                    val chosen = java.util.Calendar.getInstance().run {
+                        clear()
+                        set(utc.get(java.util.Calendar.YEAR), utc.get(java.util.Calendar.MONTH), utc.get(java.util.Calendar.DAY_OF_MONTH), time.hour, time.minute)
+                        timeInMillis
+                    }
+                    if (chosen > System.currentTimeMillis()) {
+                        android.widget.Toast.makeText(context, context.getString(R.string.eval_date_future), android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        onDateChanged(chosen)
+                        pickedDay = null
+                    }
+                }) { Text(stringResource(R.string.eval_date_ok)) }
+            },
+            dismissButton = { TextButton(onClick = { pickedDay = null }) { Text(stringResource(R.string.cancel_button)) } }
+        )
+    }
+}
+
 /** Alertas agrupadas por gravedad: las informativas van plegadas para no tapar las críticas. */
 @Composable
 private fun SafetyAlertsCard(alerts: List<com.ferlagod.miscuras.domain.rules.SafetyAlert>) {
@@ -3609,6 +3738,7 @@ private fun ExpertModeView(
                     com.ferlagod.miscuras.ui.components.AllergyBanner(wizardState.patientAllergies)
                 }
             }
+            if (evaluationState.copiedFrom != null || evaluationState.editingId != null) item(key = "origin_banner") { EvaluationOriginBanner(wizardState, evaluationState, onFindApositoClick) }
             // ETIOLOGY
             item {
                 val optionsEtiologyTrans = WoundViewModel.opcionesEtiologia.map { ClinicalTermMapper.translateClinicalTerm(it, context) }.sorted()

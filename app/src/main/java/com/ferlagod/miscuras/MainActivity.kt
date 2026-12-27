@@ -149,6 +149,10 @@ class MainActivity : AppCompatActivity() {
                                 onNewEvaluationClick = { wId ->
                                     viewModel.resetWizard(wId)
                                     navController.navigate("wound_eval/$wId")
+                                },
+                                onEditEvaluationClick = { evaluation ->
+                                    viewModel.editEvaluation(evaluation)
+                                    navController.navigate("wound_eval/${evaluation.woundId}")
                                 }
                             )
                         }

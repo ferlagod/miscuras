@@ -118,6 +118,12 @@ interface PatientDao {
     @Query("DELETE FROM heridas WHERE id = :woundId")
     suspend fun deleteWoundById(woundId: Long): @JvmSuppressWildcards Int
 
+    @Query("SELECT * FROM evaluaciones WHERE id = :evaluationId")
+    suspend fun getEvaluationById(evaluationId: Long): @JvmSuppressWildcards EvaluationEntity?
+
+    @Update
+    suspend fun updateEvaluation(evaluation: EvaluationEntity): @JvmSuppressWildcards Int
+
     @Query("DELETE FROM evaluaciones WHERE id = :evaluationId")
     suspend fun deleteEvaluationById(evaluationId: Long): @JvmSuppressWildcards Int
 

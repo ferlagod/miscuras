@@ -617,4 +617,18 @@
     <string name="why_other">Indicada para este leito e exsudado.</string>
     <string name="families_top_title">Por onde começar</string>
     <string name="families_more_format">Outras famílias indicadas (%1$d)</string>
+    <string name="notes_label">Notas do tratamento</string>
+    <string name="notes_hint">Observações, material usado, tolerância…</string>
+    <string name="eval_date_label">Data e hora do tratamento</string>
+    <string name="eval_date_now">Agora</string>
+    <string name="eval_date_change">Alterar</string>
+    <string name="eval_date_next">Seguinte</string>
+    <string name="eval_date_ok">Aceitar</string>
+    <string name="eval_date_future">A data não pode ser futura.</string>
+    <string name="save_changes_button">Guardar alterações</string>
+    <string name="cd_edit_eval">Editar avaliação</string>
+    <string name="eval_editing_banner">A editar a avaliação de %1$s</string>
+    <string name="copied_banner_title">Dados copiados da avaliação de %1$s</string>
+    <string name="copied_banner_text">Reveja o que tiver mudado. Se a ferida continua igual, vá diretamente ao resultado.</string>
+    <string name="copied_banner_button">Ver resultado</string>
 </resources>
