@@ -215,12 +215,14 @@ fun DashboardScreen(
             }
         }
     ) { paddingValues ->
-        Column(
+        // Toda la pantalla se desplaza: en horizontal la cabecera fija no dejaba ver a los pacientes
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 20.dp)
+                .padding(paddingValues),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 88.dp)
         ) {
+            item(key = "header") {
             Spacer(modifier = Modifier.height(8.dp))
             
             // === Hero Card: Evaluación Rápida (con gradiente) ===
@@ -373,13 +375,15 @@ fun DashboardScreen(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+            }
 
             if (patients.isEmpty()) {
+                item(key = "empty") {
                 // === Empty State Premium ===
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .padding(vertical = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
@@ -431,13 +435,9 @@ fun DashboardScreen(
                         }
                     }
                 }
+                }
             } else {
                 // === Patient List with staggered animation ===
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 80.dp)
-                ) {
                     itemsIndexed(filteredPatients, key = { _, p -> p.id }) { index, patient ->
                         // Animación de entrada solo la primera vez y con retraso acotado:
                         // antes cada fila esperaba índice × 40 ms y se re-animaba al hacer scroll.
@@ -452,6 +452,7 @@ fun DashboardScreen(
 
                         AnimatedVisibility(
                             visible = visible,
+                            modifier = Modifier.padding(bottom = 10.dp),
                             enter = fadeIn(animationSpec = tween(300)) +
                                     slideInVertically(
                                         initialOffsetY = { it / 3 },
@@ -472,7 +473,6 @@ fun DashboardScreen(
                             )
                         }
                     }
-                }
             }
         }
     }
