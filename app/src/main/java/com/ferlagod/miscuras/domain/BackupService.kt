@@ -372,6 +372,10 @@ class BackupService(private val context: Context, private val database: AppDatab
                     database.patientDao().insertPatients(updatedPatients)
                     database.patientDao().insertWounds(backup!!.wounds)
                     database.patientDao().insertEvaluations(updatedEvaluations)
+                    // Lo que no esté en la copia no es un borrado: sin estado previo, la próxima
+                    // sincronización une la copia restaurada con lo que haya en el servidor
+                    database.syncDao().clearStates()
+                    database.syncDao().clearPhotos()
                     
                     // Proteger el catálogo oficial: no borrar ni degradar productos/reglas al restaurar datos de pacientes.
                     // Solo poblar desde el backup si la base de datos local estuviera vacía.

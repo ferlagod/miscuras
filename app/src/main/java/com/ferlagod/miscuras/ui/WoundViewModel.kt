@@ -808,7 +808,8 @@ class WoundViewModel(
                 bradenScore = eval.bradenScore,
                 resvechScore = eval.resvechScore,
                 specialLocation = wizard.specialLocation,
-                notes = wizard.notes.trim().ifEmpty { null }
+                notes = wizard.notes.trim().ifEmpty { null },
+                uuid = if (original != null) original.uuid else java.util.UUID.randomUUID().toString()
             )
             if (original != null) {
                 patientDao.updateEvaluation(evaluation)

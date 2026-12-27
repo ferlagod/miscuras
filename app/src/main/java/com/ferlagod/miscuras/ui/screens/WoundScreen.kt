@@ -2618,7 +2618,8 @@ fun SettingsDialog(
     onDismiss: () -> Unit,
     onSuggestProductClick: () -> Unit,
     onBackupClick: () -> Unit = {},
-    onRestoreClick: () -> Unit = {}
+    onRestoreClick: () -> Unit = {},
+    onSyncClick: (() -> Unit)? = null
 ) {
         val uriHandler = LocalUriHandler.current
     var showDeveloperInfo by remember { mutableStateOf(false) }
@@ -2717,6 +2718,26 @@ fun SettingsDialog(
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                // --- SINCRONIZACIÓN ---
+                if (onSyncClick != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.sync_title),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                        Text(
+                            text = stringResource(R.string.sync_settings_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(onClick = onSyncClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                            Text(stringResource(R.string.sync_open))
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
 
                 // --- COPIAS DE SEGURIDAD ---
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

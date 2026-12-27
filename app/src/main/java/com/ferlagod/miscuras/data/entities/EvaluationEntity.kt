@@ -110,5 +110,8 @@ data class EvaluationEntity(
     val specialLocation: String? = null,
 
     // Observaciones libres del profesional. Nunca se envían a la IA.
-    val notes: String? = null
+    val notes: String? = null,
+
+    /** Identificador común a todos los dispositivos sincronizados (null en registros antiguos hasta la primera sincronización). */
+    val uuid: String? = java.util.UUID.randomUUID().toString()
 )

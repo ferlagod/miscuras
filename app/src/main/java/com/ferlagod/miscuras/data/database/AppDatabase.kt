@@ -55,9 +55,12 @@ import java.io.InputStreamReader
         AiCacheEntity::class,
         PatientEntity::class,
         WoundEntity::class,
-        EvaluationEntity::class
+        EvaluationEntity::class,
+        com.ferlagod.miscuras.data.entities.SyncStateEntity::class,
+        com.ferlagod.miscuras.data.entities.SyncPhotoEntity::class,
+        com.ferlagod.miscuras.data.entities.SyncMetaEntity::class
     ],
-    version = 38,
+    version = 39,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -70,6 +73,9 @@ abstract class AppDatabase : RoomDatabase() {
 
     /** Provee acceso al DAO de gestión de pacientes. */
     abstract fun patientDao(): PatientDao
+
+    /** Provee acceso a los datos internos de la sincronización. */
+    abstract fun syncDao(): com.ferlagod.miscuras.data.dao.SyncDao
 
     companion object {
         /** Garantiza (de forma síncrona) que reglas y productos estén cargados. */
@@ -257,12 +263,23 @@ abstract class AppDatabase : RoomDatabase() {
                     }
                 }
 
+                val MIGRATION_38_39 = object : androidx.room.migration.Migration(38, 39) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE pacientes ADD COLUMN uuid TEXT")
+                        db.execSQL("ALTER TABLE heridas ADD COLUMN uuid TEXT")
+                        db.execSQL("ALTER TABLE evaluaciones ADD COLUMN uuid TEXT")
+                        db.execSQL("CREATE TABLE IF NOT EXISTS sync_state (uuid TEXT NOT NULL, type TEXT NOT NULL, fileName TEXT NOT NULL, etag TEXT, base TEXT NOT NULL, deleted INTEGER NOT NULL, PRIMARY KEY(uuid))")
+                        db.execSQL("CREATE TABLE IF NOT EXISTS sync_photos (path TEXT NOT NULL, sha TEXT NOT NULL, PRIMARY KEY(path))")
+                        db.execSQL("CREATE TABLE IF NOT EXISTS sync_meta (name TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(name))")
+                    }
+                }
+
                 val builder = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     dbName
                 )
-                    .addMigrations(MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38)
+                    .addMigrations(MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39)
                     // Versiones anteriores a la 25 no tienen ruta de migración: sin esto la app
                     // no podría abrirse nunca. Se recrea la BD (antes de la v25 no había historial clínico estable).
                     .fallbackToDestructiveMigrationFrom(*(1..24).toList().toIntArray())

@@ -39,5 +39,7 @@ data class PatientEntity(
     val medication: String? = null,
     val medicalHistory: String? = null,
     val photoUri: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** Identificador común a todos los dispositivos sincronizados (null en registros antiguos hasta la primera sincronización). */
+    val uuid: String? = java.util.UUID.randomUUID().toString()
 )

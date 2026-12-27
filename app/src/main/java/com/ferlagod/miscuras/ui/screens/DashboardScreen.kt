@@ -96,6 +96,7 @@ fun DashboardScreen(
     onQuickEvaluationClick: () -> Unit,
     onPatientClick: (Long) -> Unit,
     onNavigateToWoundEval: () -> Unit,
+    onNavigateToSync: () -> Unit = {},
     onNavigateToCatalog: () -> Unit = {},
     onNavigateToResvech: () -> Unit = {},
     onNavigateToBraden: () -> Unit = {},
@@ -534,6 +535,10 @@ fun DashboardScreen(
             onRestoreClick = {
                 showSettings = false
                 backupPasswordMode = "restore"
+            },
+            onSyncClick = {
+                showSettings = false
+                onNavigateToSync()
             }
         )
     }

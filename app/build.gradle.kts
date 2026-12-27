@@ -101,6 +101,13 @@ dependencies {
     implementation("com.squareup.retrofit2:retrofit:$retrofitVersion")
     implementation(libs.converter.gson)
 
+    // WebDAV / Nextcloud
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+
+    // Tareas en segundo plano (sincronización y recordatorio de curas)
+    implementation("androidx.work:work-runtime-ktx:2.11.2")
+
     // Librería oficial para usar Gemini en Android
     implementation(libs.generativeai)
 
