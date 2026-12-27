@@ -450,6 +450,8 @@ private fun ChartCard(
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
+            // Colores del tema de la app (Vico usa por defecto los del sistema)
+            com.patrykandpatrick.vico.compose.style.ProvideChartStyle(com.patrykandpatrick.vico.compose.m3.style.m3ChartStyle()) {
             Chart(
                 chart = lineChart(),
                 chartModelProducer = modelProducer,
@@ -466,6 +468,7 @@ private fun ChartCard(
                     .fillMaxWidth()
                     .height(200.dp)
             )
+            }
         }
     }
 }
