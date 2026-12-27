@@ -60,23 +60,23 @@ class EvaluateWoundUseCase(
                 isSuperficialInfection = state.selectedInfeccion,
                 germ = state.infectionGerm
             )
-            val familiaModificada = rulesEngine.applyEtiologyOverrides(
+            val familiasCandidatas = rulesEngine.applyEtiologyOverrides(
                 baseFamilies = familiaConGermen,
                 etiology = state.selectedEtiology,
                 state = state
             )
             
-            alerts.addAll(rulesEngine.generatePostRecommendationAlerts(state, familiaModificada))
-
-            val productosBrutos = repository.obtenerProductosPorFamilias(familiaModificada)
+            val productosBrutos = repository.obtenerProductosPorFamilias(familiasCandidatas)
                 
             val wLength = state.woundLength.replace(",", ".").toFloatOrNull()
             val wWidth = state.woundWidth.replace(",", ".").toFloatOrNull()
             
             // Seguridad del paciente: alergias, antecedentes y antibióticos tópicos sin infección
             val safety = rulesEngine.filterProductsByPatientSafety(productosBrutos, state)
-            alerts.addAll(safety.alerts)
             val productosSeguros = safety.productos
+            val familiaModificada = rulesEngine.removeUnsafeFamilies(familiasCandidatas, productosBrutos, productosSeguros)
+            alerts.addAll(rulesEngine.generatePostRecommendationAlerts(state, familiaModificada))
+            alerts.addAll(safety.alerts)
 
             var productos = rulesEngine.filterProductsByDimensions(
                 products = productosSeguros,
@@ -106,7 +106,7 @@ class EvaluateWoundUseCase(
                 }
             }
 
-            val familiaFormateada = familiaModificada.split("/").joinToString(" y ") { it.trim() }
+            val familiaFormateada = familiaModificada.split("/").joinToString(", ") { it.trim() }
             val recommendedFrequency = rulesEngine.determineCureFrequency(state)
 
             EvaluationResult(

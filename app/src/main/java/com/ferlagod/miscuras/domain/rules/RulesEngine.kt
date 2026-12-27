@@ -295,6 +295,20 @@ class RulesEngine {
     }
 
     /**
+     * Quita de la recomendación las familias cuyos productos se han excluido por completo por
+     * seguridad (p. ej. plata en un paciente alérgico): no basta con ocultar los productos, el
+     * nombre de la familia se muestra, se guarda en el historial y sale en el informe.
+     */
+    fun removeUnsafeFamilies(families: String, allProducts: List<ApositoEntity>, safeProducts: List<ApositoEntity>): String {
+        val withProducts = allProducts.map { it.familiaGenerica }.toSet()
+        val safe = safeProducts.map { it.familiaGenerica }.toSet()
+        return families.split("/").map { it.trim() }
+            .filter { it !in withProducts || it in safe }
+            .ifEmpty { listOf("Limpieza de heridas") }
+            .joinToString(" / ")
+    }
+
+    /**
      * Filtra los productos brutos basándose en las dimensiones y la localización.
      * - Los productos de relleno (cintas) y los de aplicación libre (geles, cremas, soluciones,
      *   almohadillas de desbridamiento) no se filtran por tamaño.

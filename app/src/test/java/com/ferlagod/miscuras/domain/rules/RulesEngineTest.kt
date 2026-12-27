@@ -134,6 +134,18 @@ class RulesEngineTest {
     }
 
     @Test
+    fun silverAllergy_removesSilverFamiliesFromRecommendation() {
+        val all = listOf(
+            product("Atrauman Ag", "Malla Plata"), product("Aquacel Ag Foam", "Plata"),
+            product("Cutimed Sorbact", "Malla DACC")
+        )
+        val safe = engine.filterProductsByPatientSafety(all, WizardState(selectedInfeccion = true, patientAllergies = "Plata")).productos
+        assertEquals("Malla DACC", engine.removeUnsafeFamilies("Malla Plata / Plata / Malla DACC", all, safe))
+        // Sin alternativas seguras queda la limpieza, nunca la familia excluida
+        assertEquals("Limpieza de heridas", engine.removeUnsafeFamilies("Plata", all, safe))
+    }
+
+    @Test
     fun thyroidHistory_excludesIodine() {
         val iodosorb = product("Iodosorb Pomada", "Cadexómero Yodado")
         val r = engine.filterProductsByPatientSafety(listOf(iodosorb), WizardState(selectedInfeccion = true, patientHistory = "Hipotiroidismo, Levotiroxina"))
