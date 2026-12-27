@@ -2009,7 +2009,7 @@ private fun RecommendedFamilyCard(familia: String, ) {
             Spacer(modifier = Modifier.width(16.dp))
             Column {
                 Text(
-                    text = if (familia.contains(" y ") || familia.contains(" and ") || familia.contains(" e ")) stringResource(R.string.recommended_family_plural) else stringResource(R.string.recommended_family_singular),
+                    text = if (familia.contains(", ")) stringResource(R.string.recommended_family_plural) else stringResource(R.string.recommended_family_singular),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
@@ -3680,7 +3680,11 @@ fun ExpertExpandableSection(title: String, summary: String, content: @Composable
                 Icon(imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             }
             if (expanded) {
-                Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                // Column (no Box): las secciones con varias tarjetas se dibujaban unas sobre otras
+                Column(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     content()
                 }
             }
