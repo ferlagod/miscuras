@@ -668,4 +668,17 @@
     <string name="pdf_disclaimer">Gerado com Mis Curas. Não substitui o juízo clínico do profissional de saúde.</string>
     <string name="pdf_page">Página %1$d</string>
     <string name="pdf_signature">Assinatura do profissional</string>
+    <string name="alg_latex">Látex</string>
+    <string name="alg_adhesive">Adesivos</string>
+    <string name="alg_silicone">Silicone</string>
+    <string name="alg_iodine">Iodo</string>
+    <string name="alg_silver">Prata</string>
+    <string name="alg_sulfa">Sulfamidas</string>
+    <string name="alg_neomycin">Neomicina</string>
+    <string name="alg_fusidic">Ácido fusídico</string>
+    <string name="alg_nitrofuran">Nitrofuranos</string>
+    <string name="alg_collagenase">Colagenase</string>
+    <string name="alg_honey">Mel</string>
+    <string name="alg_phmb">PHMB (poli-hexanida)</string>
+    <string name="allergy_chips_help">Marque as que afetam os pensos: são excluídas da recomendação. Escreva as restantes.</string>
 </resources>

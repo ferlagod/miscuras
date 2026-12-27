@@ -668,4 +668,17 @@
     <string name="pdf_disclaimer">Generado con Mis Curas. No sustituye el juicio clínico del profesional sanitario.</string>
     <string name="pdf_page">Página %1$d</string>
     <string name="pdf_signature">Firma del profesional</string>
+    <string name="alg_latex">Látex</string>
+    <string name="alg_adhesive">Adhesivos</string>
+    <string name="alg_silicone">Silicona</string>
+    <string name="alg_iodine">Yodo</string>
+    <string name="alg_silver">Plata</string>
+    <string name="alg_sulfa">Sulfamidas</string>
+    <string name="alg_neomycin">Neomicina</string>
+    <string name="alg_fusidic">Ácido fusídico</string>
+    <string name="alg_nitrofuran">Nitrofuranos</string>
+    <string name="alg_collagenase">Colagenasa</string>
+    <string name="alg_honey">Miel</string>
+    <string name="alg_phmb">PHMB (polihexanida)</string>
+    <string name="allergy_chips_help">Marca las que afectan a los apósitos: se excluyen de la recomendación. Escribe las demás.</string>
 </resources>

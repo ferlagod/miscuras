@@ -105,9 +105,9 @@ class PatientViewModel(private val patientDao: PatientDao) : ViewModel() {
         }
     }
 
-    fun addPatient(name: String, room: String) {
+    fun addPatient(name: String, room: String, allergies: String = "") {
         viewModelScope.launch(Dispatchers.IO) {
-            patientDao.insertPatient(PatientEntity(anonymizedName = name, roomNumber = room))
+            patientDao.insertPatient(PatientEntity(anonymizedName = name, roomNumber = room, allergies = allergies.ifBlank { null }))
         }
     }
 

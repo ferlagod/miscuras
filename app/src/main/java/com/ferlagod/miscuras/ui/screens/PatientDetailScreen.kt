@@ -841,13 +841,7 @@ private fun EditPatientBottomSheet(
             }
 
             item {
-                OutlinedTextField(
-                    value = allergies,
-                    onValueChange = { allergies = it },
-                    label = { Text(stringResource(R.string.patient_allergies_hint)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                )
+                com.ferlagod.miscuras.ui.components.AllergyField(allergies, { allergies = it })
             }
             
             item {

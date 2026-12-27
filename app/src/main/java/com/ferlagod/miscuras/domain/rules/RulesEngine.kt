@@ -76,6 +76,18 @@ class RulesEngine {
                 d.contains("argentic") || d.contains("plata")
         }
 
+        /** Productos que se pegan a la piel. Los hidrocoloides son autoadhesivos por naturaleza. */
+        internal fun isAdhesive(p: ApositoEntity): Boolean {
+            if (p.familiaGenerica == "Hidrocoloide") return true
+            if (p.familiaGenerica == "Protector Cutaneo") return false // la ficha habla del daño por adhesivos
+            val text = normalize("${p.nombreComercial} ${p.descripcion}")
+                .replace(Regex("\\b(no|non|sin|sin bordes)[ -]adhesiv\\w*"), "")
+            return text.contains("adhesi")
+        }
+
+        internal fun containsSilicone(p: ApositoEntity): Boolean =
+            Regex("silicon|safetac|mepilex|mepitel").containsMatchIn(normalize("${p.nombreComercial} ${p.descripcion}"))
+
         private fun isDressingFiller(p: ApositoEntity): Boolean {
             val d = normalize(p.dimensiones)
             val n = normalize(p.nombreComercial)
@@ -266,7 +278,6 @@ class RulesEngine {
             }
         }
 
-        val allergies = normalize(state.patientAllergies)
         val history = normalize(state.patientHistory)
         val excluded = linkedMapOf<Int, MutableList<String>>()
 
@@ -280,33 +291,23 @@ class RulesEngine {
 
         fun has(text: String, vararg keys: String) = keys.any { text.contains(it) }
 
-        if (allergies.isNotBlank()) {
-            if (has(allergies, "yod", "iod", "povidona", "betadin")) {
-                exclude(R.string.reason_iodine) { it.familiaGenerica == "Cadexómero Yodado" || normalize(it.descripcion).contains("yodo") }
-            }
-            if (has(allergies, "plata", "silver", "argent")) {
-                exclude(R.string.reason_silver) { containsSilver(it) }
-            }
-            if (has(allergies, "sulf")) {
-                exclude(R.string.reason_sulfa) { normalize(it.descripcion).contains("sulfadiazina") }
-            }
-            if (has(allergies, "neomicin", "aminogluc")) {
-                exclude(R.string.reason_neomycin) { normalize(it.descripcion).contains("neomicina") }
-            }
-            if (has(allergies, "fusid")) {
-                exclude(R.string.reason_fusidic) { normalize(it.descripcion).contains("fusid") }
-            }
-            if (has(allergies, "nitrofur", "furacin")) {
-                exclude(R.string.reason_nitrofuran) { normalize(it.descripcion).contains("nitrofura") }
-            }
-            if (has(allergies, "colagenasa")) {
-                exclude(R.string.reason_collagenase) { normalize(it.descripcion).contains("colagenasa") || normalize(it.nombreComercial).contains("colagenasa") }
-            }
-            if (has(allergies, "miel", "abeja", "propoleo", "honey")) {
-                exclude(R.string.reason_honey) { it.familiaGenerica == "Miel Médica" }
-            }
-            if (has(allergies, "polihexanida", "phmb", "prontosan")) {
-                exclude(R.string.reason_phmb) { normalize(it.descripcion).contains("polihexanida") }
+        val found = Allergen.findIn(state.patientAllergies)
+        fun desc(p: ApositoEntity) = normalize(p.descripcion)
+        found.forEach { allergen ->
+            when (allergen) {
+                Allergen.IODINE -> exclude(R.string.reason_iodine) { it.familiaGenerica == "Cadexómero Yodado" || desc(it).contains("yodo") }
+                Allergen.SILVER -> exclude(R.string.reason_silver) { containsSilver(it) }
+                Allergen.SULFA -> exclude(R.string.reason_sulfa) { desc(it).contains("sulfadiazina") }
+                Allergen.NEOMYCIN -> exclude(R.string.reason_neomycin) { desc(it).contains("neomicina") }
+                Allergen.FUSIDIC -> exclude(R.string.reason_fusidic) { desc(it).contains("fusid") }
+                Allergen.NITROFURAN -> exclude(R.string.reason_nitrofuran) { desc(it).contains("nitrofura") }
+                Allergen.COLLAGENASE -> exclude(R.string.reason_collagenase) { desc(it).contains("colagenasa") || normalize(it.nombreComercial).contains("colagenasa") }
+                Allergen.HONEY -> exclude(R.string.reason_honey) { it.familiaGenerica == "Miel Médica" }
+                Allergen.PHMB -> exclude(R.string.reason_phmb) { desc(it).contains("polihexanida") }
+                Allergen.ADHESIVE -> exclude(R.string.reason_adhesive) { isAdhesive(it) }
+                Allergen.SILICONE -> exclude(R.string.reason_silicone) { containsSilicone(it) }
+                // El catálogo no indica qué productos llevan látex: solo se puede avisar
+                Allergen.LATEX -> alerts.add(SafetyAlert(AlertSeverity.CRITICAL, R.string.sa_latex))
             }
         }
 

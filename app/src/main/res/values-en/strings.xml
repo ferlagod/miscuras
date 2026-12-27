@@ -668,4 +668,17 @@
     <string name="pdf_disclaimer">Generated with Mis Curas. It does not replace the clinical judgement of the healthcare professional.</string>
     <string name="pdf_page">Page %1$d</string>
     <string name="pdf_signature">Professional’s signature</string>
+    <string name="alg_latex">Latex</string>
+    <string name="alg_adhesive">Adhesives</string>
+    <string name="alg_silicone">Silicone</string>
+    <string name="alg_iodine">Iodine</string>
+    <string name="alg_silver">Silver</string>
+    <string name="alg_sulfa">Sulfonamides</string>
+    <string name="alg_neomycin">Neomycin</string>
+    <string name="alg_fusidic">Fusidic acid</string>
+    <string name="alg_nitrofuran">Nitrofurans</string>
+    <string name="alg_collagenase">Collagenase</string>
+    <string name="alg_honey">Honey</string>
+    <string name="alg_phmb">PHMB (polyhexanide)</string>
+    <string name="allergy_chips_help">Select those that affect dressings: they are excluded from the recommendation. Type any others.</string>
 </resources>

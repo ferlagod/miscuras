@@ -195,4 +195,20 @@ class RulesEngineTest {
         assertEquals(families.toSet(), result.map { it.family }.toSet())
         assertEquals("Espuma Poliuretano", engine.prioritizeFamilies(families, infected.copy(selectedInfeccion = false)).first().family)
     }
+
+    @Test
+    fun allergens_areRecognisedInThreeLanguages_withoutFalsePositives() {
+        assertEquals(setOf(Allergen.SILVER), Allergen.findIn("Plata"))
+        assertEquals(setOf(Allergen.SILVER), Allergen.findIn("prata"))
+        assertEquals(setOf(Allergen.NEOMYCIN, Allergen.IODINE), Allergen.findIn("Neomycin, iodine"))
+        assertEquals(setOf(Allergen.HONEY), Allergen.findIn("Mel"))
+        assertTrue(Allergen.findIn("Plátano, melocotón, caramelo, paracetamol").isEmpty())
+    }
+
+    @Test
+    fun allergenToggle_keepsOtherAllergies() {
+        val added = Allergen.toggle("Paracetamol", Allergen.LATEX, "Látex")
+        assertEquals("Paracetamol, Látex", added)
+        assertEquals("Paracetamol", Allergen.toggle(added, Allergen.LATEX, "Látex"))
+    }
 }
