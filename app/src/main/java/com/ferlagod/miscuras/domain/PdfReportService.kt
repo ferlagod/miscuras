@@ -191,8 +191,8 @@ class PdfReportService(private val context: Context) {
 
             evaluations.lastOrNull()?.let { latest(it) }
             if (evaluations.isNotEmpty()) history(evaluations)
+            signature() // antes de las fotos, para que no quede sola en otra página
             photos(evaluations)
-            signature()
             finishPage()
         }
 
