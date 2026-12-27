@@ -387,6 +387,15 @@ fun WoundScreen(
         }
     }
 
+    ProductSuggestionDialogs(viewModel)
+}
+
+/** Formulario para sugerir un producto y su resultado. Compartido por el inicio y la evaluación. */
+@Composable
+internal fun ProductSuggestionDialogs(viewModel: WoundViewModel) {
+    val configState by viewModel.configState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
     if (configState.showAddProductDialog) {
         SuggestProductDialog(
             isSubmitting = configState.isFormSubmitting,

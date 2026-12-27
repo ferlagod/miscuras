@@ -536,6 +536,8 @@ fun DashboardScreen(
         )
     }
     
+    ProductSuggestionDialogs(woundViewModel)
+
     // Backup State handling
     when (backupState) {
         is com.ferlagod.miscuras.domain.BackupState.Loading -> {
