@@ -183,4 +183,16 @@ class RulesEngineTest {
         assertTrue(engine.generatePostRecommendationAlerts(infected, "Plata / TPN").any { it.textRes == R.string.sa_npwt_infected })
         assertFalse(engine.generatePostRecommendationAlerts(infected.copy(selectedInfeccion = false), "TPN").any { it.textRes == R.string.sa_npwt_infected })
     }
+
+    @Test
+    fun prioritizeFamilies_followsDominantProblem_andKeepsAll() {
+        val engine = RulesEngine()
+        val families = listOf("Limpieza de heridas", "Espuma Poliuretano", "Hidrofibra", "Plata")
+        val infected = WizardState(selectedLecho = "Granulación", selectedExudado = "Alto", selectedInfeccion = true)
+        val result = engine.prioritizeFamilies(families, infected)
+        assertEquals("Plata", result.first().family)
+        assertEquals("Limpieza de heridas", result.last().family)
+        assertEquals(families.toSet(), result.map { it.family }.toSet())
+        assertEquals("Espuma Poliuretano", engine.prioritizeFamilies(families, infected.copy(selectedInfeccion = false)).first().family)
+    }
 }

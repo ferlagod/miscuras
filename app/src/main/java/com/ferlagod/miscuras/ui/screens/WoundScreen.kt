@@ -1387,25 +1387,18 @@ private fun ResultsContent(
         .groupBy { it.familiaGenerica } 
     }
     
-    // Definir un orden lógico (Limpiadores primero, luego antimicrobianos, luego resto)
-    val ordenPrioridad = listOf(
-        "Limpieza de heridas", "Plata", "Malla DACC", "Cadexómero Yodado", "Alginogel", 
-        "Desbridante Enzimatico", "Alginato", "Hidrofibra", "Espuma Poliuretano", 
-        "Malla Silicona", "Hidrocoloide", "Hidrogel", "Colágeno", "Superabsorbente", 
-        "Carbon", "Carbón y plata", "Acidos Grasos Hiperoxigenados", "Protector Cutaneo", "Pomada"
-    )
-    
-    val familiasPrimariasOrdenadas = remember(productosPrimariosAgrupados) {
-        productosPrimariosAgrupados.keys.sortedWith(compareBy<String>(
-            { familia -> val idx = ordenPrioridad.indexOf(familia); if (idx != -1) idx else 999 },
-            { it }
-        ))
+    val prioritizedFamilies = remember(evaluationState.familiaRecomendada, wizardState) {
+        com.ferlagod.miscuras.domain.rules.RulesEngine().prioritizeFamilies(
+            ClinicalTermMapper.splitFamilies(evaluationState.familiaRecomendada.orEmpty()), wizardState
+        )
     }
-    val familiasSecundariasOrdenadas = remember(productosSecundariosAgrupados) {
-        productosSecundariosAgrupados.keys.sortedWith(compareBy<String>(
-            { familia -> val idx = ordenPrioridad.indexOf(familia); if (idx != -1) idx else 999 },
-            { it }
-        ))
+    // Los productos siguen el mismo orden que las familias recomendadas
+    val familyOrder = prioritizedFamilies.withIndex().associate { (i, f) -> f.family to i }
+    val familiasPrimariasOrdenadas = remember(productosPrimariosAgrupados, prioritizedFamilies) {
+        productosPrimariosAgrupados.keys.sortedWith(compareBy<String>({ familyOrder[it] ?: 999 }, { it }))
+    }
+    val familiasSecundariasOrdenadas = remember(productosSecundariosAgrupados, prioritizedFamilies) {
+        productosSecundariosAgrupados.keys.sortedWith(compareBy<String>({ familyOrder[it] ?: 999 }, { it }))
     }
 
     // La primera familia (la de mayor prioridad) se muestra desplegada
@@ -1473,17 +1466,6 @@ private fun ResultsContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)
             ) {
-                // Resumen de la evaluación
-                item {
-                    EvaluationSummaryCard(
-                        wizardState = wizardState,
-                        evaluationState = evaluationState,
-                        onEditStep = onEditStep,
-                        onOpenBraden = onOpenBraden,
-                        onOpenResvech = onOpenResvech
-                    )
-                }
-
                 // Alergias del paciente
                 if (wizardState.patientAllergies.isNotBlank()) {
                     item {
@@ -1546,9 +1528,7 @@ private fun ResultsContent(
                     }
                 }
                 if (evaluationState.familiaRecomendada != null) item {
-                    RecommendedFamilyCard(
-                        familia = ClinicalTermMapper.translateFamilies(evaluationState.familiaRecomendada ?: "", context),
-                        )
+                    RecommendedFamilyCard(prioritizedFamilies)
                 }
 
                 // Frecuencia de Cura
@@ -1559,6 +1539,17 @@ private fun ResultsContent(
                             frequency = ClinicalTermMapper.translateClinicalTerm(evaluationState.cureFrequency, context)
                         )
                     }
+                }
+
+                // Resumen de la evaluación
+                item {
+                    EvaluationSummaryCard(
+                        wizardState = wizardState,
+                        evaluationState = evaluationState,
+                        onEditStep = onEditStep,
+                        onOpenBraden = onOpenBraden,
+                        onOpenResvech = onOpenResvech
+                    )
                 }
 
                 // Título de la sección de productos
@@ -2007,48 +1998,69 @@ private fun SummaryChip(label: String, isError: Boolean = false) {
 // COMPONENTE — Tarjeta de familia recomendada
 // ============================================================
 
+/** Las familias más adecuadas para el problema dominante, con su motivo; el resto, plegado. */
 @Composable
-private fun RecommendedFamilyCard(familia: String, ) {
+private fun RecommendedFamilyCard(families: List<com.ferlagod.miscuras.domain.rules.FamilyReason>) {
+    val context = LocalContext.current
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val top = families.take(3)
+    val others = families.drop(3)
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                modifier = Modifier.size(48.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondary
-            ) {
-                Box(contentAlignment = Alignment.Center) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = stringResource(if (others.isEmpty()) (if (top.size > 1) R.string.recommended_family_plural else R.string.recommended_family_singular) else R.string.families_top_title),
+                style = MaterialTheme.typography.labelLarge
+            )
+            top.forEach { (family, reason) ->
+                Row {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondary,
-                        modifier = Modifier.size(28.dp)
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.padding(top = 2.dp).size(22.dp)
                     )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = ClinicalTermMapper.translateClinicalTerm(family, context),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(text = stringResource(reason), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
-            Spacer(modifier = Modifier.width(16.dp))
-            Column {
-                Text(
-                    text = if (familia.contains(", ")) stringResource(R.string.recommended_family_plural) else stringResource(R.string.recommended_family_singular),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Text(
-                    text = familia,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
+            if (others.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.families_more_format, others.size),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.cd_expand_collapse)
+                    )
+                }
+                if (expanded) {
+                    others.forEach { (family, reason) ->
+                        Text(
+                            text = "${ClinicalTermMapper.translateClinicalTerm(family, context)}: ${stringResource(reason)}",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
             }
         }
     }

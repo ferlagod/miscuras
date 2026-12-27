@@ -603,4 +603,18 @@
     <string name="alerts_critical_title">Alertas críticas</string>
     <string name="alerts_warning_title">Precauciones</string>
     <string name="alerts_info_title">Información</string>
+    <string name="why_infection">Reduce la carga bacteriana.</string>
+    <string name="why_debride">Ayuda a retirar el tejido no viable.</string>
+    <string name="why_absorb">Absorbe el exudado y evita la maceración.</string>
+    <string name="why_fill">Rellena el espacio muerto de la cavidad.</string>
+    <string name="why_hydrate">Aporta humedad a un lecho seco.</string>
+    <string name="why_compression">Trata la causa venosa. Requiere ITB previo.</string>
+    <string name="why_skin">Protege la piel macerada.</string>
+    <string name="why_prevent">Protege la piel en riesgo.</string>
+    <string name="why_new_tissue">Protege el tejido nuevo sin adherirse.</string>
+    <string name="why_odour">Controla el olor.</string>
+    <string name="why_clean">Prepara el lecho antes de aplicar el apósito.</string>
+    <string name="why_other">Indicada para este lecho y exudado.</string>
+    <string name="families_top_title">Por dónde empezar</string>
+    <string name="families_more_format">Otras familias indicadas (%1$d)</string>
 </resources>

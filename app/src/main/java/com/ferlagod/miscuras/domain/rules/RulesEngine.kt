@@ -30,6 +30,9 @@ data class SafetyFilterResult(
     val alerts: List<SafetyAlert>
 )
 
+/** Familia recomendada con el motivo principal por el que se indica en esta herida. */
+data class FamilyReason(val family: String, @androidx.annotation.StringRes val reasonRes: Int)
+
 /**
  * Motor de reglas clínicas desacoplado del ViewModel.
  * Evalúa las alertas de seguridad, modificaciones por microorganismos, etiología,
@@ -39,6 +42,10 @@ class RulesEngine {
 
     companion object {
         private val SILVER_FAMILIES = setOf("Plata", "Malla Plata", "Carbón y plata")
+        private val ANTIMICROBIAL_FAMILIES = SILVER_FAMILIES + setOf("Cadexómero Yodado", "Malla DACC", "Alginogel", "Miel Médica")
+        private val DEBRIDING_FAMILIES = setOf("Desbridante Enzimatico", "Desbridamiento Mecanico", "Hidrogel", "Alginogel", "Miel Médica")
+        private val ABSORBENT_FAMILIES = setOf("Superabsorbente", "Hidrofibra", "Alginato", "Espuma Poliuretano")
+        private val LOW_ADHERENCE_FAMILIES = setOf("Malla Silicona", "Hidrocoloide", "Espuma Poliuretano", "Colágeno")
         private val SILVER_NAME_REGEX = Regex("\\bS?Ag\\b")
 
         /** Normaliza a minúsculas y sin tildes para comparaciones robustas. */
@@ -329,6 +336,34 @@ class RulesEngine {
             .filter { it !in withProducts || it in safe }
             .ifEmpty { listOf("Limpieza de heridas") }
             .joinToString(" / ")
+    }
+
+    /**
+     * Ordena las familias según el problema dominante de la herida (infección, tejido no viable,
+     * cavidad, exudado...) y explica por qué se indica cada una. Solo ordena: no añade ni quita.
+     */
+    fun prioritizeFamilies(families: List<String>, state: WizardState): List<FamilyReason> {
+        val nonViable = state.selectedLecho == "Necrosis" || state.selectedLecho == "Esfacelo"
+        val wet = state.selectedExudado == "Alto" || state.selectedExudado == "Moderado"
+        val cavity = isCavitated(state)
+
+        fun evaluate(family: String): Pair<Int, Int> = when {
+            family == "Compresión Bicomponente" -> 0 to R.string.why_compression
+            family == "Acidos Grasos Hiperoxigenados" && state.isPielIntacta -> 0 to R.string.why_prevent
+            state.selectedInfeccion && family in ANTIMICROBIAL_FAMILIES -> 1 to R.string.why_infection
+            nonViable && family in DEBRIDING_FAMILIES -> 2 to R.string.why_debride
+            cavity && wet && (family == "Hidrofibra" || family == "Alginato") -> 3 to R.string.why_fill
+            !wet && family == "Hidrogel" -> 3 to R.string.why_hydrate
+            wet && family in ABSORBENT_FAMILIES -> 4 to R.string.why_absorb
+            family == "Protector Cutaneo" && isMacerated(state) -> 5 to R.string.why_skin
+            !nonViable && family in LOW_ADHERENCE_FAMILIES -> 6 to R.string.why_new_tissue
+            family == "Carbon" || family == "Carbón y plata" -> 7 to R.string.why_odour
+            family == "Limpieza de heridas" -> 9 to R.string.why_clean
+            else -> 8 to R.string.why_other
+        }
+        return families.map { it to evaluate(it) }
+            .sortedBy { (_, score) -> score.first } // orden estable: a igual prioridad, el de la regla
+            .map { (family, score) -> FamilyReason(family, score.second) }
     }
 
     /**

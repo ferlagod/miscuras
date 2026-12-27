@@ -603,4 +603,18 @@
     <string name="alerts_critical_title">Critical alerts</string>
     <string name="alerts_warning_title">Precautions</string>
     <string name="alerts_info_title">Information</string>
+    <string name="why_infection">Reduces the bacterial load.</string>
+    <string name="why_debride">Helps to remove non-viable tissue.</string>
+    <string name="why_absorb">Absorbs exudate and prevents maceration.</string>
+    <string name="why_fill">Fills the dead space of the cavity.</string>
+    <string name="why_hydrate">Provides moisture to a dry bed.</string>
+    <string name="why_compression">Treats the venous cause. Requires a prior ABPI.</string>
+    <string name="why_skin">Protects macerated skin.</string>
+    <string name="why_prevent">Protects skin at risk.</string>
+    <string name="why_new_tissue">Protects new tissue without sticking.</string>
+    <string name="why_odour">Controls odour.</string>
+    <string name="why_clean">Prepares the bed before applying the dressing.</string>
+    <string name="why_other">Indicated for this bed and exudate.</string>
+    <string name="families_top_title">Where to start</string>
+    <string name="families_more_format">Other suitable families (%1$d)</string>
 </resources>
