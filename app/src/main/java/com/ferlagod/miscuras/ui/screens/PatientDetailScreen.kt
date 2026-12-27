@@ -729,6 +729,8 @@ private fun EditPatientBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var photoUri by remember { mutableStateOf(patient.photoUri) }
+    var name by remember { mutableStateOf(patient.anonymizedName) }
+    var room by remember { mutableStateOf(patient.roomNumber) }
     var allergies by remember { mutableStateOf(patient.allergies ?: "") }
     var medication by remember { mutableStateOf(patient.medication ?: "") }
     var medicalHistory by remember { mutableStateOf(patient.medicalHistory ?: "") }
@@ -817,6 +819,29 @@ private fun EditPatientBottomSheet(
             
             item {
                 OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.name_initials_label)) },
+                    singleLine = true,
+                    isError = name.isBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+
+            item {
+                OutlinedTextField(
+                    value = room,
+                    onValueChange = { room = it },
+                    label = { Text(stringResource(R.string.room_bed_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+
+            item {
+                OutlinedTextField(
                     value = allergies,
                     onValueChange = { allergies = it },
                     label = { Text(stringResource(R.string.patient_allergies_hint)) },
@@ -852,12 +877,15 @@ private fun EditPatientBottomSheet(
                 Button(
                     onClick = {
                         onSave(patient.copy(
+                            anonymizedName = name.trim(),
+                            roomNumber = room.trim(),
                             photoUri = photoUri,
                             allergies = allergies.ifBlank { null },
                             medication = medication.ifBlank { null },
                             medicalHistory = medicalHistory.ifBlank { null }
                         ))
                     },
+                    enabled = name.isNotBlank(),
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     shape = RoundedCornerShape(16.dp)
                 ) {
