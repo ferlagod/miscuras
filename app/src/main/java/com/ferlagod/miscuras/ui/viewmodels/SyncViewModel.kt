@@ -9,8 +9,10 @@
  */
 package com.ferlagod.miscuras.ui.viewmodels
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ferlagod.miscuras.BuildConfig
 import com.ferlagod.miscuras.R
 import com.ferlagod.miscuras.sync.LoginFlow
 import com.ferlagod.miscuras.sync.SyncAccount
@@ -56,6 +58,7 @@ class SyncViewModel(private val manager: SyncManager) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (BuildConfig.DEBUG) Log.w("SyncSetup", "Error al conectar la cuenta", e)
                 _setup.update { it.copy(busy = false, waitingBrowser = false, error = SyncManager.errorOf(e)) }
             }
         }
@@ -68,7 +71,7 @@ class SyncViewModel(private val manager: SyncManager) : ViewModel() {
             val session = flow.start(server)
             _setup.update { it.copy(openUrl = session.loginUrl, waitingBrowser = true) }
             val login = flow.await(session)
-            verify(SyncAccount(LoginFlow.folderUrl(login.server, login.user), login.user, login.password))
+            verify(SyncAccount(LoginFlow.folderUrl(login.server, login.userId), login.loginName, login.password))
         }
     }
 

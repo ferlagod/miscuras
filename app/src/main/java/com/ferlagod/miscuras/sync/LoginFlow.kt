@@ -29,7 +29,13 @@ import java.util.concurrent.TimeoutException
 class LoginFlow(private val http: OkHttpClient = WebDavClient.defaultHttp) {
 
     data class Session(val server: String, val loginUrl: String, val pollUrl: String, val token: String)
-    data class Account(val server: String, val user: String, val password: String)
+
+    /**
+     * [loginName] es el nombre con el que se inició sesión (puede ser un correo): Nextcloud solo acepta
+     * la contraseña de aplicación con ese nombre. [userId] es el identificador interno, el de la carpeta.
+     */
+    data class Account(val server: String, val loginName: String, val userId: String, val password: String)
+    private class Grant(val server: String, val loginName: String, val password: String)
     class NotNextcloudException : Exception("Login Flow v2 not available")
 
     companion object {
@@ -72,21 +78,21 @@ class LoginFlow(private val http: OkHttpClient = WebDavClient.defaultHttp) {
     suspend fun await(session: Session): Account {
         val deadline = System.currentTimeMillis() + 20 * 60_000L
         while (System.currentTimeMillis() < deadline) {
-            poll(session)?.let { return it }
+            // Fuera de poll(): el servidor entrega la contraseña una sola vez, así que un corte
+            // a partir de aquí debe mostrarse como error y no seguir esperando
+            poll(session)?.let { return Account(it.server, it.loginName, userId(it) ?: it.loginName, it.password) }
             delay(2_000)
         }
         throw TimeoutException()
     }
 
-    private suspend fun poll(session: Session): Account? = withContext(Dispatchers.IO) {
+    private suspend fun poll(session: Session): Grant? = withContext(Dispatchers.IO) {
         try {
             http.newCall(post(session.pollUrl, FormBody.Builder().add("token", session.token).build())).execute().use { response ->
                 if (!response.isSuccessful) return@withContext null // 404 hasta que termina
                 val json = parse(response.body?.string()) ?: return@withContext null
                 val server = secure(json.get("server").asString, session.server).trimEnd('/')
-                val login = json.get("loginName").asString
-                val password = json.get("appPassword").asString
-                Account(server, userId(server, login, password) ?: login, password)
+                Grant(server, json.get("loginName").asString, json.get("appPassword").asString)
             }
         } catch (_: IOException) {
             null // un corte momentáneo no cancela el inicio de sesión
@@ -94,17 +100,20 @@ class LoginFlow(private val http: OkHttpClient = WebDavClient.defaultHttp) {
     }
 
     /** El nombre de acceso puede ser un correo; la carpeta usa el identificador interno. */
-    private fun userId(server: String, login: String, password: String): String? = try {
-        val request = Request.Builder().url("$server/ocs/v2.php/cloud/user?format=json")
+    private suspend fun userId(grant: Grant): String? = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url("${grant.server}/ocs/v2.php/cloud/user?format=json")
             .header("OCS-APIRequest", "true")
-            .header("Authorization", Credentials.basic(login, password, Charsets.UTF_8))
+            .header("Authorization", Credentials.basic(grant.loginName, grant.password, Charsets.UTF_8))
             .header("User-Agent", WebDavClient.USER_AGENT)
             .build()
         http.newCall(request).execute().use { r ->
-            parse(r.body?.string())?.getAsJsonObject("ocs")?.getAsJsonObject("data")?.get("id")?.asString
+            val body = r.body?.string()
+            try {
+                parse(body)?.getAsJsonObject("ocs")?.getAsJsonObject("data")?.get("id")?.asString
+            } catch (_: RuntimeException) {
+                null // respuesta sin datos de usuario (p. ej. API desactivada)
+            }
         }
-    } catch (_: Exception) {
-        null
     }
 
     private fun parse(text: String?): JsonObject? = try {

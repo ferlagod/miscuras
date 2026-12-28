@@ -746,4 +746,8 @@
     <string name="lock_unlock">Desbloquear</string>
     <string name="lock_prompt">Confirma que eres tú</string>
     <string name="lock_needs_credential">Configura antes un bloqueo de pantalla en el teléfono.</string>
+    <string name="sync_pass_count">%1$d de %2$d caracteres como mínimo</string>
+    <string name="sync_pass_short">Debe tener al menos %1$d caracteres (llevas %2$d).</string>
+    <string name="cd_show_password">Mostrar contraseña</string>
+    <string name="cd_hide_password">Ocultar contraseña</string>
 </resources>
